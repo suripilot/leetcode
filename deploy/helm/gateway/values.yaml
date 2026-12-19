@@ -1,0 +1,34 @@
+app:
+  nameOverride: gateway
+  image:
+    repository: leetcode150/gateway
+    tag: latest
+  service:
+    port: 8080
+  env:
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    VAULT_URI: http://vault:8200
+    CONFIG_SERVER_URI: http://config-server:8888
+    IDENTITY_JWKS_URI: http://identity:8081/oauth2/jwks
+    IDENTITY_URI: http://identity:8081
+    USER_RBAC_URI: http://user-rbac:8082
+    LEARNING_URI: http://learning:8083
+    VISUALIZATION_URI: http://visualization:8084
+    EXECUTION_URI: http://execution:8085
+    PROGRESS_URI: http://progress:8086
+    NOTIFICATION_URI: http://notification:8087
+    ANALYTICS_URI: http://analytics:8088
+  secretEnv:
+    - name: VAULT_TOKEN
+      secretKeyRef:
+        name: vault-token
+        key: token
+  ingress:
+    enabled: true
+    className: nginx
+    hosts:
+      - host: leetcode150.local
+        paths:
+          - path: /
+            pathType: Prefix

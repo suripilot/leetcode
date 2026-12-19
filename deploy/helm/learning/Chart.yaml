@@ -1,0 +1,11 @@
+apiVersion: v2
+name: learning
+description: Learning service: problem catalog and content
+type: application
+version: 0.1.0
+appVersion: "0.1.0-SNAPSHOT"
+dependencies:
+  - name: library-chart
+    version: 0.1.0
+    repository: "file://../library-chart"
+    alias: app

@@ -6,3 +6,5 @@
 .vscode/
 node_modules/
 *.log
+deploy/.env
+docs/

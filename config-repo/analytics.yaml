@@ -1,0 +1,3 @@
+leetcode150:
+  analytics:
+    rollup-cron: "0 5 * * * *"

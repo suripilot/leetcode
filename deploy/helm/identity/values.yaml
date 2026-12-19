@@ -1,0 +1,17 @@
+app:
+  nameOverride: identity
+  image:
+    repository: leetcode150/identity
+    tag: latest
+  service:
+    port: 8081
+  env:
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    VAULT_URI: http://vault:8200
+    CONFIG_SERVER_URI: http://config-server:8888
+  secretEnv:
+    - name: VAULT_TOKEN
+      secretKeyRef:
+        name: vault-token
+        key: token

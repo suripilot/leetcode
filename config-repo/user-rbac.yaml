@@ -1,0 +1,3 @@
+leetcode150:
+  rbac:
+    default-role: FREE_USER

@@ -1,0 +1,5 @@
+leetcode150:
+  execution:
+    timeout: 5s
+    max-memory-mb: 256
+    max-cpu-seconds: 10

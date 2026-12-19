@@ -1,18 +1,49 @@
 name: leetcode150
 
+x-app-build: &app-build
+  context: ..
+  dockerfile: deploy/docker/Dockerfile.service
+
+x-app-env: &app-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  VAULT_URI: http://vault:8200
+  VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:-dev-root-token}
+  CONFIG_SERVER_URI: http://config-server:8888
+
+x-app-healthcheck: &app-healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 60s
+
+x-app-depends: &app-depends
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  kafka:
+    condition: service_started
+  vault-init:
+    condition: service_completed_successfully
+  config-server:
+    condition: service_healthy
+
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-leetcode150}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-leetcode150}
-      POSTGRES_DB: ${POSTGRES_DB:-leetcode150}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-leetcode150} -d ${POSTGRES_DB:-leetcode150}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -32,18 +63,19 @@ services:
 
   kafka:
     image: bitnamilegacy/kafka:3.9.0
-    profiles: ["kafka"]
     environment:
       KAFKA_CFG_NODE_ID: "0"
       KAFKA_CFG_PROCESS_ROLES: "controller,broker"
-      KAFKA_CFG_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
-      KAFKA_CFG_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092"
-      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+      KAFKA_CFG_LISTENERS: "INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093"
+      KAFKA_CFG_ADVERTISED_LISTENERS: "INTERNAL://kafka:9092,EXTERNAL://localhost:29092"
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: "INTERNAL"
       KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: "0@kafka:9093"
       KAFKA_CFG_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
       KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      ALLOW_PLAINTEXT_LISTENER: "yes"
     ports:
-      - "9092:9092"
+      - "${KAFKA_EXTERNAL_PORT:-29092}:29092"
     volumes:
       - kafka-data:/bitnami/kafka
     healthcheck:
@@ -52,66 +84,220 @@ services:
       timeout: 5s
       retries: 12
 
-  platform:
-    build:
-      context: ..
-      dockerfile: deploy/docker/Dockerfile.platform
+  vault:
+    image: hashicorp/vault:2.2
     environment:
-      POSTGRES_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-leetcode150}
-      POSTGRES_USER: ${POSTGRES_USER:-leetcode150}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-leetcode150}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-dev-only-change-me-dev-only-change-me}
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:-dev-root-token}
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
     ports:
-      - "${PLATFORM_PORT:-8081}:8081"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - "${VAULT_PORT:-8200}:8200"
+    cap_add:
+      - IPC_LOCK
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/liveness || exit 1"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD-SHELL", "VAULT_ADDR=http://127.0.0.1:8200 vault status >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
       retries: 12
-      start_period: 60s
+
+  vault-init:
+    image: hashicorp/vault:2.2
+    environment:
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:-dev-root-token}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      EXECUTION_SANDBOX_IMAGE: ${EXECUTION_SANDBOX_IMAGE:-leetcode150/execution-sandbox:latest}
+    volumes:
+      - ./vault/init-secrets.sh:/scripts/init-secrets.sh:ro
+    entrypoint: ["/bin/sh", "/scripts/init-secrets.sh"]
+    depends_on:
+      vault:
+        condition: service_healthy
+
+  config-server:
+    build:
+      <<: *app-build
+      args:
+        MODULE: config-server
+    image: leetcode150/config-server:${IMAGE_TAG:-latest}
+    environment:
+      CONFIG_PROFILE: native
+      CONFIG_REPO_PATH: /config-repo
+    volumes:
+      - ../config-repo:/config-repo:ro
+    ports:
+      - "${CONFIG_SERVER_PORT:-8888}:8888"
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8888/actuator/health"]
+    depends_on:
+      vault-init:
+        condition: service_completed_successfully
 
   gateway:
     build:
-      context: ..
-      dockerfile: deploy/docker/Dockerfile.gateway
+      <<: *app-build
+      args:
+        MODULE: gateway
+    image: leetcode150/gateway:${IMAGE_TAG:-latest}
     environment:
-      PLATFORM_URI: http://platform:8081
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      <<: *app-env
+      IDENTITY_JWKS_URI: http://identity:8081/oauth2/jwks
+      IDENTITY_URI: http://identity:8081
+      USER_RBAC_URI: http://user-rbac:8082
+      LEARNING_URI: http://learning:8083
+      VISUALIZATION_URI: http://visualization:8084
+      EXECUTION_URI: http://execution:8085
+      PROGRESS_URI: http://progress:8086
+      NOTIFICATION_URI: http://notification:8087
+      ANALYTICS_URI: http://analytics:8088
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health"]
     depends_on:
       redis:
         condition: service_healthy
-      platform:
+      vault-init:
+        condition: service_completed_successfully
+      config-server:
         condition: service_healthy
+
+  identity:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: identity
+    image: leetcode150/identity:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/liveness || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 45s
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8081/actuator/health"]
+    depends_on: *app-depends
+
+  user-rbac:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: user-rbac
+    image: leetcode150/user-rbac:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8082/actuator/health"]
+    depends_on: *app-depends
+
+  learning:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: learning
+    image: leetcode150/learning:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8083/actuator/health"]
+    depends_on: *app-depends
+
+  visualization:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: visualization
+    image: leetcode150/visualization:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8084/actuator/health"]
+    depends_on: *app-depends
+
+  execution:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: execution
+    image: leetcode150/execution:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8085/actuator/health"]
+    depends_on: *app-depends
 
   execution-worker:
+    profiles: ["full"]
     build:
-      context: ..
-      dockerfile: deploy/docker/Dockerfile.worker
-    ports:
-      - "${WORKER_PORT:-8082}:8082"
+      <<: *app-build
+      args:
+        MODULE: execution
+    image: leetcode150/execution:${IMAGE_TAG:-latest}
+    command: ["--spring.profiles.active=worker", "--spring.main.web-application-type=none"]
+    environment:
+      <<: *app-env
+    depends_on:
+      execution:
+        condition: service_healthy
+
+  progress:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: progress
+    image: leetcode150/progress:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/liveness || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 45s
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8086/actuator/health"]
+    depends_on: *app-depends
+
+  notification:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: notification
+    image: leetcode150/notification:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8087/actuator/health"]
+    depends_on: *app-depends
+
+  analytics:
+    profiles: ["full"]
+    build:
+      <<: *app-build
+      args:
+        MODULE: analytics
+    image: leetcode150/analytics:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8088/actuator/health"]
+    depends_on: *app-depends
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    profiles: ["full"]
+    ports:
+      - "${MAILHOG_UI_PORT:-8025}:8025"
 
 volumes:
   postgres-data:

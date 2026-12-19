@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: execution
+  config:
+    import:
+      - "vault://"
+      - "configserver:"
+  cloud:
+    config:
+      fail-fast: true
+      uri: ${CONFIG_SERVER_URI:http://localhost:8888}
+    vault:
+      uri: ${VAULT_URI:http://localhost:8200}
+      token: ${VAULT_TOKEN:}
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+
+server:
+  port: 8085
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

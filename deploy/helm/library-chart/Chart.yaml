@@ -1,0 +1,6 @@
+apiVersion: v2
+name: library-chart
+description: Shared Kubernetes manifest library for LeetCode 150 Academy services
+type: library
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,48 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+      image_tag:
+        description: Image tag to deploy (empty = latest)
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  deploy:
+    name: Helm upgrade (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Deploy every service chart
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          tag="${IMAGE_TAG:-latest}"
+          for chart in deploy/helm/*/; do
+            name="$(basename "$chart")"
+            if [ "$name" = "library-chart" ]; then
+              continue
+            fi
+            helm dependency build "$chart"
+            helm upgrade --install "$name" "$chart" \
+              --namespace leetcode150 \
+              --create-namespace \
+              --wait \
+              -f "$chart/values-${{ inputs.environment }}.yaml" \
+              --set "app.image.tag=${tag}"
+          done

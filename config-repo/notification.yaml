@@ -1,0 +1,8 @@
+spring:
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+
+leetcode150:
+  notification:
+    from-address: no-reply@leetcode150.local

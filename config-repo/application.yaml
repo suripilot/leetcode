@@ -1,0 +1,9 @@
+logging:
+  level:
+    com.leetcode150: INFO
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

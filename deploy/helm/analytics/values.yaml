@@ -1,0 +1,20 @@
+app:
+  nameOverride: analytics
+  image:
+    repository: leetcode150/analytics
+    tag: latest
+  service:
+    port: 8088
+  env:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    VAULT_URI: http://vault:8200
+    CONFIG_SERVER_URI: http://config-server:8888
+    IDENTITY_JWKS_URI: http://identity:8081/oauth2/jwks
+  secretEnv:
+    - name: VAULT_TOKEN
+      secretKeyRef:
+        name: vault-token
+        key: token
