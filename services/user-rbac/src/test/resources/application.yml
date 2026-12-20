@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: user-rbac
+  cloud:
+    vault:
+      enabled: false
+      uri: http://localhost:1
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ldb_rbac
+    username: test
+    password: test
+  flyway:
+    enabled: true
+    schemas: rbac
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:1/oauth2/jwks
+
+server:
+  port: 0
+
+leetcode150:
+  security:
+    permit-paths:
+      - /internal/v1/**
+  service:
+    token: dev-service-token

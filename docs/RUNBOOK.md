@@ -55,6 +55,54 @@ seeded by the `vault-init` one-shot container.
 
 MailHog UI: http://localhost:8025
 
+## Auth (identity & user-rbac)
+
+Phase 2 turned the gateway from blanket-401 into real JWT validation:
+identity signs RS256 access tokens and serves `GET /oauth2/jwks` (identity is
+host-internal in compose — check from inside the network with
+`docker compose exec identity wget -qO- http://localhost:8081/oauth2/jwks`).
+
+Dev flow through the gateway (port 8080):
+
+1. `POST /api/v1/auth/register` — creates user + credentials (argon2id),
+   assigns the default `FREE_USER` role via user-rbac's internal API, sends a
+   verification email.
+2. Open the MailHog UI (http://localhost:8025), take the verification token
+   from the email (or list messages via
+   `GET http://localhost:8025/api/v2/messages`), then
+   `POST /api/v1/auth/verify-email`.
+3. `POST /api/v1/auth/login` → access token (15m) + opaque refresh token (30d).
+   Refresh rotates on every use; reusing a rotated token revokes the whole
+   family (re-login required). 5 failed logins lock the account for 15m.
+4. Call a protected route with `Authorization: Bearer <token>`.
+
+Bootstrap admin (dev only): `vault-init` seeds `secret/identity` with
+`leetcode150.bootstrap-admin.email` / `.password` (defaults
+`admin@leetcode150.dev` / `Dev-Bootstrap-Admin-2026!`, override via
+`BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` env on the `vault-init`
+service). identity seeds that account with `SUPER_ADMIN` on first start, so
+the `ROLE_MANAGE`-protected assignment API is callable. Never present in
+production values.
+
+New env keys on identity (compose + Helm values already set them):
+`USER_RBAC_URI` (default `http://user-rbac:8082`), `SMTP_HOST`, `SMTP_PORT`
+(MailHog `mailhog:1025`). Non-secret tuning lives in `config-repo/identity.yaml`
+(issuer, token TTLs, lockout threshold/duration, `mail.from`) and
+`config-repo/user-rbac.yaml` (default role).
+
+Vault keys added by Phase 2:
+
+| Path | Keys | Seeded by |
+| --- | --- | --- |
+| `secret/identity` | `leetcode150.service.token`, `leetcode150.bootstrap-admin.email`, `leetcode150.bootstrap-admin.password` (plus DB creds) | `vault-init` |
+| `secret/user-rbac` | `leetcode150.service.token` (plus DB creds) | `vault-init` |
+| `secret/identity-jwt` | `leetcode150.jwt.private-key` (base64 PKCS#8), `leetcode150.jwt.key-id` | **never seeded** — identity auto-bootstraps in dev; production operators pre-seed (ADR-007) |
+
+The shared service token guards `/internal/v1/**` on user-rbac
+(`X-Service-Token` header); those endpoints are not routed through the
+gateway, and the k8s NetworkPolicy has an explicit identity → user-rbac allow
+rule. Login fails closed (503) when user-rbac is unreachable.
+
 ## Stop / reset
 
 ```sh
@@ -101,7 +149,8 @@ foreach ($img in <service images + postgres:17-alpine + redis:7-alpine + hashico
 4. `kubectl apply -f deploy/k8s/networkpolicy.yaml` — **kindnetd enforces
    NetworkPolicies**; the file keeps `default-deny-ingress` plus explicit
    allows (gateway → all services, namespace → gateway for JWKS, namespace →
-   infra). Kubelet probes are exempt, so readiness/liveness keep working.
+   infra, identity → user-rbac for `/internal/v1`). Kubelet probes are exempt,
+   so readiness/liveness keep working.
 5. Helm per service (release name **must** equal the service name so Service
    DNS short names resolve):
 
@@ -116,10 +165,10 @@ foreach ($img in <service images + postgres:17-alpine + redis:7-alpine + hashico
 6. Verify:
 
    ```sh
-   kubectl -n leetcode150 port-forward svc/gateway 8080:8080
-   curl.exe http://localhost:8080/actuator/health        # 200
-   curl.exe http://localhost:8080/api/v1/auth/login      # 404 until identity controllers land
-   curl.exe http://localhost:8080/api/v1/problems        # 401 (JWT enforced)
+    kubectl -n leetcode150 port-forward svc/gateway 8080:8080
+    curl.exe http://localhost:8080/actuator/health        # 200
+    curl.exe http://localhost:8080/api/v1/auth/register   # 4xx/2xx — identity is live
+    curl.exe http://localhost:8080/api/v1/problems        # 401 (JWT enforced)
    ```
 
 Gotchas: do **not** set `command:` on the Vault container (k8s `command`

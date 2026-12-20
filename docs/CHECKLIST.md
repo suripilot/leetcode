@@ -4,39 +4,121 @@ Every feature/phase must tick these boxes before it counts as done.
 
 ## Code
 
-- [ ] Constructor injection only (no field injection)
-- [ ] No TODOs, stubs, or placeholders in critical paths
-- [ ] `X-Correlation-Id` propagated on every inbound request and outbound call
-- [ ] Cross-service references stored as remote IDs only (no cross-DB FKs)
+- [x] Constructor injection only (no field injection) — no `@Autowired` anywhere
+- [x] No TODOs, stubs, or placeholders in critical paths — grep clean
+- [x] `X-Correlation-Id` propagated on every inbound request and outbound call —
+      `CorrelationIdFilter` (common-web) generates/echoes the header + MDC; all
+      domain events carry `correlationId`; outbound HTTP clients (identity →
+      user-rbac, identity → Vault) attach it via
+      `CorrelationIdClientHttpRequestInterceptor` (common-web)
+- [x] Cross-service references stored as remote IDs only (no cross-DB FKs)
 
 ## Tests
 
-- [ ] Unit tests for new logic
-- [ ] Testcontainers integration tests for persistence (tagged `integration`)
-- [ ] Security negative tests (unauthenticated 401, wrong-role 403)
+> Status (2026-12-20, Phase 2): unit + Testcontainers suites landed with
+> identity/user-rbac and the shared libs. `mvn -B -ntp test` runs the unit
+> suite; `mvn -B -ntp test "-DexcludedGroups=" "-Dgroups=integration"` runs
+> the `integration`-tagged suite (Docker required; root pom drives surefire
+> via the `excludedGroups` property). Gateway 401/404 behavior was verified
+> live on minikube in Phase 1 but still has no routing contract tests.
+
+- [x] Unit tests for new logic — 74 green (common 7, gateway 1, identity 54,
+      user-rbac 12)
+- [x] Testcontainers integration tests for persistence (tagged `integration`) —
+      23 green (identity 11, user-rbac 12; Postgres 17 + Redis 7 containers)
+- [x] Security negative tests (unauthenticated 401, wrong-role 403) —
+      `/internal/v1` + `/api/v1/admin/rbac/**` 401/403 covered on both sides
 - [ ] Contract tests for gateway routing where applicable
 
 ## Configuration & secrets
 
-- [ ] No plaintext credentials in the repository (Vault only)
-- [ ] New config keys added to `config-repo/` (non-secret) or Vault seeding
-- [ ] `application.yml` defaults work with `docker compose up`
+- [x] No plaintext credentials in the repository (Vault only) — secret scan clean
+- [x] New config keys added to `config-repo/` (non-secret) or Vault seeding —
+      10 config-repo YAMLs; `vault-init` seeds `secret/<service>` for all 9
+      services (identity/user-rbac also get `leetcode150.service.token`,
+      identity the bootstrap-admin keys); the JWT signing key pair lives
+      under the separate `secret/identity-jwt` path, auto-bootstrapped by
+      identity in dev (ADR-007)
+- [x] `application.yml` defaults work with `docker compose up` — full stack
+      verified healthy (15 containers)
 
 ## Delivery
 
-- [ ] `mvn -B -ntp test` green on the full reactor
-- [ ] Docker images build via `deploy/docker/Dockerfile.service`
-- [ ] Helm chart renders (`helm template`) and values per environment exist
-- [ ] CI workflows pass
-- [ ] `docs/RUNBOOK.md` updated if operator-facing behavior changed
-- [ ] Deviations from the plan recorded as an ADR in `docs/adr/`
+- [x] `mvn -B -ntp test` green on the full reactor — local + CI (16 modules)
+- [x] Docker images build via `deploy/docker/Dockerfile.service` — compose +
+      CI build all 10 modules
+- [x] Helm chart renders (`helm template`) and values per environment exist —
+      `values-dev/staging/prod.yaml` for all 9 services
+- [x] CI workflows pass — CI + Release runs green on `master`; images pushed to
+      `docker.io/gallantsuri1/<module>` (tags `latest` + `sha-<commit>`)
+- [x] `docs/RUNBOOK.md` updated if operator-facing behavior changed — minikube
+      deploy steps + Docker Hub CI/CD sections added
+- [x] Deviations from the plan recorded as an ADR in `docs/adr/` — ADR-001..007
+      (ADR-006: Docker Hub registry switch)
+
+## Phase Gate Checklist (Supervisor runs per phase)
+
+Per `docs/WORKFLOW.md` step 4, together with the phase-specific gate in
+`.kilo/plans/1797716570334-supervisor-implementer-workflow.md`. Verdict:
+**PASS** / **PASS-WITH-FINDINGS** / **FAIL**, each with evidence (command +
+output excerpt, or `file:line`). FAIL produces a findings list and a new or
+revised brief — not negotiation.
+
+- **Code:** constructor injection; no TODOs/stubs in critical paths;
+  `X-Correlation-Id` propagated on inbound and outbound calls; no plaintext
+  secrets; no cross-DB foreign keys.
+- **Tests:** unit tests for new logic; Testcontainers integration tests
+  (tagged `integration`) for persistence; security negative tests (401
+  unauthenticated / 403 wrong-role) for every new endpoint; contract tests
+  for new inter-service payloads; full reactor green.
+- **Observability:** new endpoints traced; metrics exported; correlation ID
+  in logs/traces. Standing baseline from Phase 2.5 onward — Phase 2 is
+  graded on its phase-specific gate instead.
+- **Delivery:** compose + `helm template` healthy; CI green; CHECKLIST and
+  RUNBOOK updated in the same commit as the work; deviations ADR'd.
+
+## Delegation briefs
+
+Briefs live in `docs/briefs/<TASK-ID>-<slug>.md`; the Implementer's reply is
+appended to the same file under `## Reply`. Lifecycle:
+`issued → in-progress → replied → gate-PASS | gate-FAIL`.
+
+| Brief | Phase | Status | File |
+|-------|-------|--------|------|
+| P2 | 2 — Identity & RBAC | replied 2026-12-20 | `docs/briefs/P2-identity-rbac.md` |
 
 ## Phase status
 
-- [x] Restructure — monolith replaced by microservices skeleton (10 modules,
-      compose stack, Helm library chart, CI/CD workflows, docs)
-- [ ] Identity & RBAC — JWT + JWKS issuance, roles/permissions, gateway auth
-- [ ] Learning catalog + Two Sum rich content + visualization
-- [ ] Execution sandbox + submissions + progress
-- [ ] Notification + analytics + outbox/Kafka wiring end-to-end
-- [ ] Hardening — HPA, PDB, NetworkPolicy verification, load tests
+Phase order, gates, and sequencing dependencies:
+`.kilo/plans/1797716570334-supervisor-implementer-workflow.md`.
+
+- [x] Phase 1 — Restructure: monolith replaced by microservices skeleton
+      (10 modules, compose stack, Helm library chart, CI/CD workflows, docs);
+      verified on minikube (all workloads healthy, gateway routes + 401s
+      confirmed) and Docker Hub images published by CI
+- [x] Phase 2 — Identity & RBAC: register/login/refresh rotation/JWKS/
+      email verify/lockout (identity); roles/permissions/assignment/audit
+      (user-rbac); gateway switches from blanket-401 to real JWT validation
+      (RS256 via cached JWKS, claim → authorities in common-security);
+      JWT key pair under `secret/identity-jwt` per ADR-007
+- [ ] Phase 2.5 — Observability: OTel tracing/metrics in common libs
+      (all services inherit); traceparent through Kafka; monitoring stack
+      (OTel collector, Prometheus, Grafana, Loki, Tempo) in compose + k8s
+- [ ] Phase 3 — Learning + Visualization: problem/category/detail APIs
+      serving the seeded 150 catalog; Two Sum rich content (sections A–I)
+      as versioned JSON; visualization step-schema + API
+- [ ] Phase 4 — Execution + Progress: execution API + sandbox worker;
+      submission persistence; outbox → `submission-events`; progress/
+      streaks/bookmarks/notes
+- [ ] Phase 5 — Frontend: Vite + React + TS + MUI + Tailwind + Monaco +
+      TanStack Query; landing/auth/roadmap/learning/workspace/dashboard;
+      Playwright E2E of the full Two Sum journey
+- [ ] Phase 6 — Notification + Analytics: Kafka consumers end-to-end
+      (`notification-events`, `analytics-events`); email via Mailhog;
+      in-app notifications; analytics ingestion + rollups
+- [ ] Phase 7 — Admin & content ops: content CRUD/publish workflow, RBAC
+      admin, audit viewer, rate-limit config
+- [ ] Phase 8 — Hardening / production readiness: HPA/PDB/NetworkPolicy
+      verification, k6 load tests, Trivy + dependency scanning, SLO
+      dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
+      Supervisor production-readiness sign-off

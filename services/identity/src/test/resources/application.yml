@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: identity
+  cloud:
+    vault:
+      enabled: false
+      uri: http://localhost:1
+      token: test-vault-token
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  mail:
+    host: localhost
+    port: 1025
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ldb_identity
+    username: test
+    password: test
+  flyway:
+    enabled: true
+    schemas: identity
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:1/oauth2/jwks
+
+server:
+  port: 0
+
+leetcode150:
+  security:
+    permit-paths:
+      - /api/v1/auth/**
+      - /oauth2/jwks
+    lockout:
+      max-failed-attempts: 5
+      lock-duration: 15m
+  jwt:
+    issuer: https://identity.test
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+  mail:
+    from: no-reply@leetcode150.test
+  service:
+    token: dev-service-token
+  services:
+    user-rbac:
+      base-url: http://localhost:1
+  bootstrap-admin:
+    email: root@leetcode150.test
+    password: Test-Bootstrap-Admin-2026!

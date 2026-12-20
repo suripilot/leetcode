@@ -42,6 +42,8 @@ spec:
         - podSelector: {}
 ---
 # Remaining backend services accept traffic only from the gateway.
+# user-rbac additionally accepts identity's internal role-assignment calls
+# (brief P2 decision D3 — /internal/v1 is not routed through the gateway).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -58,6 +60,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: gateway
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: identity
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

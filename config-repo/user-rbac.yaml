@@ -1,3 +1,6 @@
 leetcode150:
+  security:
+    permit-paths:
+      - /internal/v1/**
   rbac:
     default-role: FREE_USER

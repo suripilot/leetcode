@@ -12,6 +12,7 @@ x-app-env: &app-env
   VAULT_URI: http://vault:8200
   VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:-dev-root-token}
   CONFIG_SERVER_URI: http://config-server:8888
+  IDENTITY_JWKS_URI: http://identity:8081/oauth2/jwks
 
 x-app-healthcheck: &app-healthcheck
   interval: 10s
@@ -174,10 +175,18 @@ services:
     image: leetcode150/identity:${IMAGE_TAG:-latest}
     environment:
       <<: *app-env
+      USER_RBAC_URI: http://user-rbac:8082
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
     healthcheck:
       <<: *app-healthcheck
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8081/actuator/health"]
-    depends_on: *app-depends
+    depends_on:
+      <<: *app-depends
+      user-rbac:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
 
   user-rbac:
     profiles: ["full"]
