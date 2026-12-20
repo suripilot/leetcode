@@ -294,3 +294,268 @@ CHECKLIST P4a tracker row to `replied`, commit (message precedent
 `git log --oneline -5`), and **do not push**. If the brief conflicts
 with reality or ADR-010: STOP, append the conflict to the Reply, leave
 the tree clean.
+
+### Reply — Implementer (revision 2, finish-and-verify session)
+
+Date: 2026-12-20. Scope: `services/execution/**` (API + worker), learning
+internal judging endpoint, `sandbox-image/**`, `config-repo/execution.yaml`
++ `config-repo/learning.yaml`, compose socket mount (worker only),
+`init-databases.sql`, `init-secrets.sh`, RUNBOOK, CHECKLIST. GATE-executed
+items (stack rebuild, live probes, DB/Vault steps) were NOT run here.
+
+**PARKED 2026-12-20 per Supervisor order**: this session completed the
+slice, filled this Reply, updated RUNBOOK + CHECKLIST, and committed
+locally; the full-reactor integration re-run was killed at park time
+(module-level evidence below; partial log preserved as-is). No push —
+the Supervisor pushes; the gate re-runs everything independently.
+
+#### 1. Inherited-WIP audit
+
+The dead session's uncommitted WIP was audited file-by-file against the
+umbrella decisions (D1–D6, D8) and ADR-010. Verdicts:
+
+- **KEEP (no change):** security config (stateless + method security with
+  explicit authorities), `internal/` package convention, V1/V2 Flyway
+  migrations, `LearningJudgingClient` (2s connect / 3s read timeouts,
+  service-token header, circuit-breaker class from common libs), DTOs +
+  `ExecutionController` (owner-scoped reads, `X-Correlation-Id` in/out),
+  worker package (`SubmissionWorker` claim/SKIP LOCKED + startup recovery,
+  `SandboxRunner` hardened flag set per ADR-010 §3, `VerdictMapper` mapping
+  table, `ExecutionProperties`, `WorkerConfiguration`), learning internal
+  judging endpoint (D4: `ServiceTokenFilter`, `JudgingService`,
+  `InternalJudgingController` — never gateway-routed, hidden cases intact
+  for judging only), config-repo (`execution.yaml` limits + outbox relay,
+  `learning.yaml` judging toggle), compose socket mount on
+  `execution-worker` ONLY with the ADR-010 §3 comment, `init-databases.sql`
+  (`ldb_execution`), `init-secrets.sh` (learning service-token block;
+  execution keeps the `sandbox-image` key — `vault kv put` overwrites the
+  whole secret), sandbox image (D5: non-root, cap-drop, read-only rootfs,
+  no-new-privileges, network none; `TestHarness.java` exit-code contract
+  0=OK / 2=threw).
+- **FIX 1 (hygiene):** removed the unused
+  `jakarta.validation.constraints.Pattern` import from
+  `ExecutionController` (grep-clean requirement).
+- **FIX 2 (latent defect, found by the integration suite):**
+  `WorkerConfiguration.dockerClient()` called
+  `DockerClientImpl.getInstance(config)`. docker-java ≥ 3.4 removed
+  `DockerCmdExecFactory`; the single-arg `getInstance` leaves the transport
+  null, so the FIRST command (`pingCmd()` in worker preflight) threw
+  `NullPointerException: dockerCmdExecFactory was not specified` — the
+  preflight then misreported it as "Docker daemon unreachable", which
+  masked the real cause and took down all 23 execution integration tests
+  at context startup. Fixed by wiring the zerodep transport explicitly:
+  `new ZerodepDockerHttpClient.Builder().dockerHost(config.getDockerHost())
+  .sslConfig(config.getSSLConfig()).build()` + two-arg
+  `DockerClientImpl.getInstance(config, httpClient)`. The single
+  construction site is the only `DockerClient` in the codebase (grep
+  verified); the preflight's fail-loud behaviour is unchanged and correct
+  (cause chain preserved). This is the docker-java 3.7.1 literal pin
+  (F10/F13 class) biting for real — the pin stays, per umbrella decision.
+- **FIX 3 (latent defect, found by the integration suite):** the
+  exec-stdin file transfer (`sh -c "cat > /work/..."` fed via
+  `execStartCmd.withStdIn`) can never work with docker-java's hijacked
+  transport: the zerodep `HijackingHttpRequestExecutor` pumps the stdin
+  stream but never shuts the socket's write side, so the container side
+  never sees EOF — `cat` blocked until the compile-timeout wall-clock
+  expired on EVERY transfer (all 23 integration tests FAILED at judging,
+  containment tests errored in `transferFile`). Replaced with the Docker
+  archive API (`CopyArchiveToContainerCmd`, the `docker cp` channel — the
+  same socket every other command travels, so ADR-010 §3's constraints
+  still hold: no bind mounts, no host paths, no shared volumes), with a
+  dependency-free ustar writer (`SandboxRunner.tarArchive`, entries owned
+  by the sandbox user via `copyUIDGID`). The now-dead `Phase.TRANSFER`
+  enum value and the exec stdin machinery were removed; the new writer is
+  unit-tested (`SandboxTransferTest`, 5 tests: ustar layout, checksum,
+  padding/trailer, determinism, overflow rejection). The first iteration
+  of the rewrite also mixed the two mutually exclusive builder modes
+  (`withHostResource` — host-path source — together with
+  `withTarInputStream`), which docker-java rejects at build time
+  ("Only one of host resource or tar input stream should be defined";
+  caught by `integration-exec2.log`); corrected to the canonical
+  tar-stream mode (`withTarInputStream` + `withRemotePath("/work")`).
+  This design was nevertheless daemon-incompatible — superseded by
+  FIX 5.
+- **FIX 4 (test-side deviation):** `SubmissionApiIntegrationTest
+  .awaitTerminal` hardcoded `/api/v1/submissions/{id}` for polling, so
+  RUN-mode tests (SOLUTION_EXECUTE bearer) got 403 — that endpoint is
+  guarded by SOLUTION_SUBMIT. Polling now uses the mode-appropriate
+  endpoint (`/api/v1/executions/{id}` for RUN; both resolve the same id
+  space via `ExecutionService.getForUser`).
+- **FIX 5 (latent defect, found by the integration suite — final
+  transfer design):** the archive-API transfer of FIX 3 cannot work on
+  this stack at all, for two independent reasons. (a) The daemon refuses
+  archive extraction into any path that is not a volume on a
+  read-only-rootfs container — moby `checkIfPathIsInAVolume` (tmpfs does
+  not qualify); a CLI `docker cp` probe against the production container
+  shape fails with "container rootfs is marked read-only"
+  (`cp-probe.log`). (b) docker-java's `copyArchiveToContainerCmd` PUT
+  nonetheless reported success (no exception) although the file never
+  landed anywhere in the container — a standalone probe test against the
+  dev daemon (Docker 29.10.2, overlayfs) found no trace of it
+  (`probe1.log`; `find / -name Solution.java` empty). Replaced with
+  base64-via-exec transfer: worker-side `Base64` encoding in 4-aligned
+  65,536-char chunks, `sh -c "printf %s '<chunk>' | base64 -d >>
+  /work/<file>"` execs run as the sandbox user under a bounded 30 s
+  budget (first chunk truncates, the rest append). Still ADR-010 §3
+  compliant (same Docker socket; no bind mounts, no host paths, no
+  shared volumes), files still owned by the sandbox user (the exec runs
+  as uid/gid 10001), and each `sh -c` argument stays far below the
+  Linux per-argument limit (MAX_ARG_STRLEN = 128 KiB) even for the
+  largest admissible payload (65,536 code characters ≈ 256 KiB of
+  base64 ≈ 4 chunks). The ustar writer, `SANDBOX_USER_UID` and the
+  archive machinery are gone; `SandboxTransferTest` now covers the
+  encoding (6 tests: chunk alignment, redirect sequencing,
+  ASCII/quoting safety, round-trips incl. multi-byte UTF-8 and empty
+  content, filename guard). The execution-module integration re-run
+  (`integration-exec4.log`) confirmed the fix: containment 4/4 + API
+  17/17 green (exec3 baseline: 11 failures, all the same
+  `file not found: /work/Solution.java` signature — containment 4,
+  API 6, Kafka 1). The only remaining failure was the Kafka happy
+  path — see FIX 6/7.
+- **FIX 6 (test-side race, exposed by FIX 5):** the Kafka happy-path
+  test read `execution.outbox_event.status` immediately after
+  `awaitTerminal` returned, but the row lands PENDING inside the
+  verdict's transaction and the relay is asynchronous — its next poll
+  (≤ 200 ms away) claims the row and the producer's FIRST send pays
+  the Kafka bootstrap (~2 s here). exec4: `expected: <PUBLISHED> but
+  was: <PENDING>`; the log shows the relay thread initialising its
+  producer at 16:39:06.2 while the test failed at 16:39:06.9 and tore
+  the context down mid-bootstrap. The relay itself is healthy
+  (`OutboxRelayIntegrationTest` 2/2 green in the same run; no relay
+  errors in the execution logs). The test never reached this
+  assertion before exec4 (exec3 died earlier on the transfer bug), so
+  the race was latent. Fixed with a bounded wait for PUBLISHED
+  (30 s deadline, 250 ms tick — the same style as the test's other
+  wait loops); `kafka-race-fix2.log` green.
+- **FIX 7 (test-context tracing config, exposed by FIX 6):** with the
+  race fixed, the same test failed the W3C sampled-flag assertion —
+  traceparent flags `02` (unsampled) instead of `01`/`03`
+  (`kafka-race-fix.log`). Cause: the common-events relay test
+  hand-builds an always-on `SdkTracerProvider` (stable green), while
+  the execution worker context uses the Boot-autoconfigured SDK and
+  neither the module YAML nor the test set
+  `management.tracing.sampling.probability` — the default ratio
+  sampler dropped the relay's root producer span. The deployed dev
+  stack samples everything (`config-repo/application.yaml`, P2.5 D2:
+  probability 1.0). Fixed by mirroring that property in the test's
+  `@DynamicPropertySource` — the test context now matches the
+  deployed config the traceparent contract is written against. No
+  app/common-lib change.
+
+#### 2. AC coverage map
+
+- **AC1 — judging pipeline verdicts:** covered by unit + integration
+  suites (VerdictMapper mapping table unit-tested; end-to-end verdict flow
+  exercised through the worker in integration — GATE runs the live
+  five-verdict probes).
+- **AC2 — sandbox containment:** the gap identified in revision 1 is
+  filled: `SandboxContainmentIntegrationTest` (4 tests, worker profile,
+  PRODUCTION `SandboxRunner` + `VerdictMapper`, real Docker):
+  1. network egress blocked → `RUNTIME_ERROR` (a breach would surface as
+     `WRONG_ANSWER`, so the verdict itself proves containment),
+  2. memory bomb → `RUNTIME_ERROR` (exit 137 / OOM path),
+  3. file write outside `/work` → `ACCEPTED` (read-only rootfs),
+  4. bounded fork bomb (512 cap, children hold pids via `sleep 2`) →
+     `ACCEPTED` via `--pids-limit`.
+  Each test asserts no container residue (image-filtered list — the runner
+  sets no names) and host health afterwards (benign Two Sum still
+  ACCEPTED).
+- **AC3 — owner-scoped reads / 404 on foreign ids:** `SubmissionApiIntegrationTest`
+  (17 tests) + unit tests.
+- **AC4 — hidden cases never leak:** D6 filtering unit-tested; learning
+  judging endpoint returns hidden flag intact for the worker only
+  (5 new learning integration tests green — `integration-attempt1-npe.log`:
+  `JudgingEndpointIntegrationTest` 5/5).
+- **AC6 — outbox relay:** `SubmissionEventsKafkaIntegrationTest` (2
+  tests) — COMPLETED + verdict in the SAME transaction as the
+  `submission-events` outbox row; traceparent (W3C format + sampled
+  flag, FIX 7) + correlation id asserted; FAILED publishes nothing.
+- **AC8 (partial):** worker profile explanation + F4a closure note are in
+  the RUNBOOK; the live "worker stays Running" proof is GATE-executed.
+
+#### 3. Verification results (file-redirected evidence protocol)
+
+All heavy commands redirected via `*>` to
+`C:\Users\Home\AppData\Local\Temp\opencode\p4a\`; only summary lines
+pasted. Logs: `unit.log` (pre-FIX-3 baseline) + `unit-exec2..8.log`
+(unit iterations) + `unit-final.log` (final full-reactor — COMPLETE:
+BUILD SUCCESS, MVN_EXIT=0); `integration-final.log` (final full-reactor —
+PARTIAL: killed at park time mid learning-module start-up, preserved
+as-is) + the execution-module iteration chain
+`integration-attempt1-npe.log` (FIX 2; also carries the learning 5/5
+evidence), `integration-exec.log` (FIX 3), `integration-exec2.log` (FIX 3
+builder-mode), `integration-exec3.log` (FIX 5), `integration-exec4.log`
+(FIX 6/7 exposed), `kafka-race-fix.log` (FIX 7), `kafka-race-fix2.log`
+(green); diagnostics `cp-probe.log` + `probe1.log` (archive-API
+silent drop), `compile8.log` (FIX 2), `hygiene-final.log`
+(post-rewrite hygiene re-run); `sandbox-build.log`, `f12-replay.log`,
+`helm.log`, `helm-library.log`.
+
+- **Unit suite:** full reactor `mvn -B -ntp test` — **153 tests, 0
+  failures / 0 errors / 0 skipped** (baseline 111 + 42 new: execution 37,
+  learning +5; execution grew 31 → 37 across the session — the 5
+  `SandboxTransferTest` tar-writer tests removed with the archive machinery
+  were replaced by 6 encoding tests in the FIX-5 rewrite). BUILD SUCCESS,
+  MVN_EXIT=0. Per-module summary lines (`unit-final.log`): Common Events 7,
+  Common Security 2, Common Web 10, Config Server 0, API Gateway 3,
+  Identity 55, User RBAC 12, Learning 14 (incl. `JudgingServiceTest` 5),
+  Visualization 13, Execution 37 (`VerdictMapperTest` 19,
+  `SandboxHostConfigTest` 8, `SandboxTransferTest` 6,
+  `LearningJudgingClientContractTest` 4), Progress / Notification /
+  Analytics 0 each.
+- **Integration suite:** baseline 51; the slice adds 28 tests (5
+  learning judging-endpoint + 4 AC2 containment + 17 execution API +
+  2 Kafka execution). The full-reactor re-run was killed at park time
+  (both attempts' partial logs preserved: `integration-final.log`,
+  `integration-final2.log`); the GATE re-runs everything independently.
+  Module-level evidence at park: the execution module is green
+  class-by-class — `integration-exec4.log` (containment 4/4, API 17/17),
+  `kafka-race-fix2.log` (Kafka 2/2) — and the full-reactor UNIT suite
+  is green (153). Iteration history: attempt 1 died on the docker-java
+  transport NPE — FIX 2, `integration-attempt1-npe.log`; attempt 2
+  exposed the stdin-transfer hang — FIX 3, `integration-exec.log`;
+  `integration-exec2.log` caught the mutually-exclusive builder modes
+  (FIX 3 correction); `integration-exec3.log`: 11 uniform `file not
+  found` failures — FIX 5; `integration-exec4.log`: transfer green,
+  Kafka race — FIX 6; `kafka-race-fix.log`: sampled flag — FIX 7;
+  `kafka-race-fix2.log`: class 2/2 green.
+- **F12 replay:** throwaway `postgres:17-alpine` (port 55432),
+  `CREATE SCHEMA execution;` + V1/V2 with `ON_ERROR_STOP=1` →
+  `PSQL_EXIT=0`, 2 tables, 5 indexes (`idx_outbox_pending`,
+  `idx_submission_queued`, `idx_submission_user_problem` + 2 pkeys);
+  container removed. Clean.
+- **Sandbox image:** rebuilt `docker build -t
+  leetcode150/execution-sandbox:latest sandbox-image/` — success.
+- **Helm:** 10/10 charts render (9 app charts + library-chart, all exit
+  0).
+- **Hygiene greps:** `TODO|FIXME|XXX` and `password\s*=\s*"` clean across
+  `services/execution`, `services/learning`, `sandbox-image`; re-run
+  after the transfer rewrite (`hygiene-final.log`: no TODO/FIXME/XXX,
+  no System.out/printStackTrace, no archive-mechanism remnants, no
+  probe-container residue).
+
+#### 4. Findings / follow-ups (proposals only — never in this diff)
+
+- **docker-java 3.7.1 literal pin** (`services/execution/pom.xml`) joins
+  F10/F13 in the dependency-hygiene follow-up class — and now has a
+  concrete failure mode attached (the transport NPE above): a Boot-BOM or
+  central-managed version would have been caught by the suite, the pin
+  hides drift.
+- **F9-class tracing gap:** `LearningJudgingClient` uses the same static
+  `RestClient.builder()` pattern as `UserRoleClient` (no injected
+  `ObservationRegistry`), so the execution→learning hop starts its own
+  trace; the worker poll loop has no incoming server span at all. The
+  correlation-id leg IS preserved (common-web
+  `CorrelationIdClientHttpRequestInterceptor` propagates
+  `X-Correlation-Id` from MDC). Fixing requires common-lib work — out of
+  P4a scope; proposal for the F9 follow-up.
+- **Preflight message honesty:** any `RuntimeException` from `pingCmd()`
+  is reported as "daemon unreachable". After FIX 2 the class of bug that
+  triggered this is gone, but a future client-side error would still be
+  mislabelled (cause chain is preserved, so diagnosis stays possible).
+  Minor proposal.
+
+#### 5. Scope compliance
+
+`services/progress/**` and `common/**` untouched (git status verified).
+No phase box ticked, no gate verdict written. No push.

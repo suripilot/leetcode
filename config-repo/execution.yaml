@@ -1,5 +1,31 @@
 leetcode150:
   execution:
+    # Judging-resource limits (brief P4, decisions D3/D5). The sandbox image
+    # reference (leetcode150.execution.sandbox-image) is NOT here — it is a
+    # secret seeded under secret/execution in Vault.
     timeout: 5s
     max-memory-mb: 256
     max-cpu-seconds: 10
+    compile-timeout: 15s
+    max-pids: 64
+    # Worker poll loop (brief P4, decision D3): fixed delay between claim
+    # batches; a batch claims up to batch-size QUEUED rows (FOR UPDATE SKIP
+    # LOCKED). A single worker instance owns the queue (ADR-010 §2).
+    poll-interval: 1s
+    batch-size: 4
+  events:
+    outbox:
+      # Transactional-outbox relay (brief P2.5 D3 / P4 D3): polls
+      # execution.outbox_event (schema is set in the service's application.yml
+      # — persistence topology) and publishes to Kafka with explicit W3C
+      # traceparent injection. Runs in BOTH the API and worker containers;
+      # SKIP LOCKED makes concurrent relays safe.
+      enabled: true
+      topic: submission-events
+
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer

@@ -235,6 +235,108 @@ docker compose exec -T learning wget -qO- http://localhost:8083/actuator/prometh
 docker compose exec -T visualization wget -qO- http://localhost:8084/actuator/prometheus
 ```
 
+## Phase 4 — Execution & judging
+
+Brief P4 adds the submission pipeline. `execution` runs as TWO containers:
+the **API** (`execution`, :8085 — enqueues submissions and serves
+owner-scoped reads only; it never touches Docker) and the **worker**
+(`execution-worker`, no web server — `--spring.profiles.active=worker`,
+the `SmartLifecycle` poll loop that judges QUEUED rows in ephemeral
+sandboxes, ADR-010 §2–3). **F4a closure note:** before this slice
+`execution-worker` exited 0 immediately (no worker code existed); it now
+stays `Running` — `docker compose -f deploy/docker-compose.yml ps` must
+show it Running, and its preflight fails LOUDLY (non-zero exit) when the
+sandbox image is missing.
+
+### One-time setup on an existing dev volume
+
+The init scripts only run on first start / explicit invocation, so on a
+pre-existing volume do this once before the first Phase 4 stack start:
+
+```sh
+# 1. The database — init-databases.sql now includes ldb_execution, but it
+#    only runs on a fresh volume:
+docker compose -f deploy/docker-compose.yml exec -T postgres \
+  psql -U postgres -c "CREATE DATABASE ldb_execution;"
+
+# 2. Vault re-seed — `vault kv put` overwrites the whole secret, so re-run
+#    the one-shot seeder (secret/execution: DB creds + service token +
+#    sandbox-image key; secret/learning: DB creds + the service token
+#    guarding the D4 internal judging endpoint):
+docker compose -f deploy/docker-compose.yml run --rm vault-init
+
+# 3. The sandbox image — built ONCE per environment (CI does NOT build it):
+docker build -t leetcode150/execution-sandbox:latest sandbox-image/
+```
+
+Then start the stack as usual (`docker compose --profile full up -d
+--build`); Flyway migrates the `execution` schema (V1–V2) on startup.
+
+### Worker profile & the poll loop
+
+The worker polls `execution.submission` every
+`leetcode150.execution.poll-interval` (default 1s), judges QUEUED rows,
+and writes COMPLETED + verdict in the SAME transaction as the
+`submission-events` outbox row (relayed to Kafka, traceparent +
+correlation id included). Resource limits (`timeout`, `compile-timeout`,
+`max-memory-mb`, `max-pids`) come from `config-repo/execution.yaml`; the
+sandbox image reference is a Vault secret (`secret/execution`). Startup
+recovery: any row still RUNNING after a restart reverts to QUEUED (single
+worker instance owns the queue — ADR-010 §2). The Docker socket is
+mounted into `execution-worker` ONLY — the API container and every other
+service stay socket-free (ADR-010 §3).
+
+### API surface
+
+| Endpoint | Authority | Notes |
+| --- | --- | --- |
+| `POST /api/v1/submissions` | `SOLUTION_SUBMIT` | 202 `{submissionId, status: QUEUED}`; full judging incl. hidden cases |
+| `POST /api/v1/executions` | `SOLUTION_EXECUTE` | 202, same body; visible-only dry run (hidden never run, D6) |
+| `GET /api/v1/submissions/{id}` | `SOLUTION_SUBMIT` | owner-scoped (404 for foreign/unknown); result fields null while QUEUED/RUNNING |
+| `GET /api/v1/executions/{id}` | `SOLUTION_EXECUTE` | owner-scoped |
+| `GET /api/v1/submissions?problemId&page&size` | `SOLUTION_SUBMIT` | own submissions, newest first; flat pagination envelope; size ≤ 100 |
+
+Verdicts: `ACCEPTED` / `WRONG_ANSWER` / `TIME_LIMIT_EXCEEDED` /
+`COMPILE_ERROR` / `RUNTIME_ERROR`. Hidden test data never appears in any
+response or log (decision D6); the judging-content endpoint
+(`/internal/v1/problems/{id}/judging`) is service-token guarded and NOT
+gateway-routed.
+
+### User-code contract (sandbox harness)
+
+- The submission must define `class Solution` in the default package.
+- The entry method is the camelCase of the problem slug (`two-sum` →
+  `twoSum`) and must be public.
+- Parameters are bound BY NAME from each test case's `input` JSON object
+  (Two Sum: `int[] nums, int target`); the return value is serialized to
+  JSON and compared with the case's `expectedOutput`.
+- Java only in P4 (`language: java`); the code body is capped at 65 536
+  characters.
+
+### Probes (PowerShell 5.1 — note the `\"` quoting for the JSON body)
+
+```sh
+# Login per the Phase 3 section → $tok (seeded roles carry
+# SOLUTION_SUBMIT / SOLUTION_EXECUTE).
+
+# Submit (202 QUEUED):
+$sub = curl.exe -s -X POST http://localhost:8080/api/v1/submissions -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -d '{\"problemId\": \"00000002-0000-4000-8000-00000000002c\", \"language\": \"java\", \"code\": \"class Solution { public int[] twoSum(int[] nums, int target) { for (int i = 0; i < nums.length; i++) { for (int j = i + 1; j < nums.length; j++) { if (nums[i] + nums[j] == target) { return new int[] { i, j }; } } } return new int[0]; } }\"}' | ConvertFrom-Json
+
+# Poll until COMPLETED (the worker polls every 1s; judging adds seconds):
+curl.exe -s -H "Authorization: Bearer $tok" "http://localhost:8080/api/v1/submissions/$($sub.submissionId)"
+
+# Run mode (visible-only dry run):
+curl.exe -s -X POST http://localhost:8080/api/v1/executions -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -d '{\"problemId\": \"00000002-0000-4000-8000-00000000002c\", \"language\": \"java\", \"code\": \"class Solution { public int[] twoSum(int[] nums, int target) { return new int[] { 0, 1 }; } }\"}'
+```
+
+### Windows vs Linux
+
+The sandbox hardening flag set is platform-agnostic; Docker Desktop serves
+`/var/run/docker.sock` to Linux containers identically (ADR-010
+Consequences). The worker-only socket mount is the only `/var/run/docker.sock`
+mount in compose besides promtail's. Cluster parity (NetworkPolicy,
+socket-free alternatives) is Phase 8 work.
+
 ## Stop / reset
 
 ```sh

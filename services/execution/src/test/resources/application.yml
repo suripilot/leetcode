@@ -1,0 +1,42 @@
+# Test-classpath shadow of src/main/resources/application.yml (learning P3
+# precedent): Config Server + Vault are disabled, the datasource/JWKS are
+# overridden per-test via DynamicPropertyRegistry, and Flyway migrates the
+# execution schema. The outbox schema (persistence topology) must be
+# restated here because this file replaces the main one entirely.
+spring:
+  application:
+    name: execution
+  cloud:
+    vault:
+      enabled: false
+      uri: http://localhost:1
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ldb_execution
+    username: test
+    password: test
+  flyway:
+    enabled: true
+    schemas: execution
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:1/oauth2/jwks
+
+leetcode150:
+  events:
+    outbox:
+      # Persistence topology (same schema Flyway migrates); the relay itself
+      # is enabled per-test (AC4) via DynamicPropertyRegistry.
+      schema: execution
+
+server:
+  port: 0

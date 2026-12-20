@@ -13,6 +13,17 @@ spring:
       uri: ${VAULT_URI:http://localhost:8200}
       token: ${VAULT_TOKEN:}
 
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/ldb_execution
+    hikari:
+      pool-name: execution-pool
+  flyway:
+    enabled: true
+    schemas: execution
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
   security:
     oauth2:
       resourceserver:
@@ -22,6 +33,16 @@ spring:
 server:
   port: 8085
   shutdown: graceful
+
+leetcode150:
+  services:
+    learning:
+      base-url: ${LEARNING_URI:http://localhost:8083}
+  events:
+    outbox:
+      # Persistence topology (same schema Flyway migrates); the relay itself is
+      # enabled in config-repo/execution.yaml.
+      schema: execution
 
 management:
   endpoints:

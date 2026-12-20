@@ -1,3 +1,9 @@
 leetcode150:
+  security:
+    # Internal judging endpoint (brief P4, decision D4): guarded by
+    # ServiceTokenFilter (X-Service-Token), not by a user JWT; never routed
+    # through the gateway. Public /api/v1/** paths stay JWT-secured.
+    permit-paths:
+      - /internal/v1/**
   learning:
     catalog-cache-ttl: 5m

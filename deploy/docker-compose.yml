@@ -254,6 +254,13 @@ services:
     command: ["--spring.profiles.active=worker", "--spring.main.web-application-type=none"]
     environment:
       <<: *app-env
+    # The worker drives the Docker daemon to create/execute/destroy the
+    # ephemeral sandbox containers (ADR-010 §3, brief P4 decision D5), so it
+    # alone mounts the host socket. The `execution` API container deliberately
+    # stays socket-free — it only enqueues rows and never touches Docker.
+    # (The only other /var/run/docker.sock mount in this file is promtail's.)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       execution:
         condition: service_healthy

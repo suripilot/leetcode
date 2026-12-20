@@ -5,6 +5,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.leetcode150.learning.internal.JudgingContentNotAvailableException;
 import com.leetcode150.learning.internal.ProblemNotFoundException;
 
 import jakarta.validation.ConstraintViolationException;
@@ -14,6 +15,14 @@ public class LearningExceptionHandler {
 
     @ExceptionHandler(ProblemNotFoundException.class)
     public ProblemDetail handleProblemNotFound(ProblemNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(JudgingContentNotAvailableException.class)
+    public ProblemDetail handleJudgingContentNotAvailable(JudgingContentNotAvailableException ex) {
+        // Internal judging endpoint only (brief P4, decision D4): unknown
+        // problem or no PUBLISHED content → 404. Additive — the public
+        // catalog's ProblemNotFoundException flow is untouched.
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 

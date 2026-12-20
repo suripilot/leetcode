@@ -25,12 +25,23 @@ SERVICE_TOKEN="${LEETCODE150_SERVICE_TOKEN:-dev-service-token}"
 BOOTSTRAP_ADMIN_EMAIL="${BOOTSTRAP_ADMIN_EMAIL:-admin@leetcode150.dev}"
 BOOTSTRAP_ADMIN_PASSWORD="${BOOTSTRAP_ADMIN_PASSWORD:-Dev-Bootstrap-Admin-2026!}"
 
-for app in learning visualization progress notification analytics; do
+for app in visualization progress notification analytics; do
   vault kv put "secret/${app}" \
     "spring.datasource.username=${DB_USER}" \
     "spring.datasource.password=${DB_PASSWORD}" >/dev/null
   echo "seeded secret/${app}"
 done
+
+# learning: DB creds + the shared service token. The token guards the
+# /internal/v1 judging endpoint that the execution service calls (brief P4,
+# decision D4) — same pattern as identity/user-rbac. Dedicated block because
+# `vault kv put` overwrites the whole secret, so all learning keys go in one
+# call.
+vault kv put "secret/learning" \
+  "spring.datasource.username=${DB_USER}" \
+  "spring.datasource.password=${DB_PASSWORD}" \
+  "leetcode150.service.token=${SERVICE_TOKEN}" >/dev/null
+echo "seeded secret/learning (service token)"
 
 # identity: DB creds + shared service token (X-Service-Token on /internal/v1)
 # + dev bootstrap admin. The JWT signing key pair lives under the separate
@@ -51,9 +62,16 @@ vault kv put "secret/user-rbac" \
   "leetcode150.service.token=${SERVICE_TOKEN}" >/dev/null
 echo "seeded secret/user-rbac (service token)"
 
+# execution: DB creds + the shared service token (calls learning's /internal/v1
+# judging endpoint) + the sandbox image reference. All keys in one `vault kv
+# put` because it overwrites the whole secret — the sandbox-image key (seeded
+# since the P4 skeleton) must be kept, not dropped.
 vault kv put "secret/execution" \
+  "spring.datasource.username=${DB_USER}" \
+  "spring.datasource.password=${DB_PASSWORD}" \
+  "leetcode150.service.token=${SERVICE_TOKEN}" \
   "leetcode150.execution.sandbox-image=${EXECUTION_SANDBOX_IMAGE:-leetcode150/execution-sandbox:latest}" >/dev/null
-echo "seeded secret/execution"
+echo "seeded secret/execution (DB creds + service token + sandbox image)"
 
 vault kv put "secret/gateway" "leetcode150.gateway.seeded=true" >/dev/null
 echo "seeded secret/gateway"
