@@ -2,7 +2,16 @@
 
 - Phase: 4 — Execution + Progress
 - Issued: 2026-12-20 by Supervisor
-- Status: issued
+- Status: **SPLIT into slices 2026-12-20 (Supervisor revision 1)** —
+  execution as **P4a** (`docs/briefs/P4a-execution-core.md`) and
+  **P4b** (`docs/briefs/P4b-progress.md`). Reason: the first Implementer
+  session hit the harness context ceiling (131k tokens) mid-task after
+  landing only the execution API skeleton; the workflow plan explicitly
+  allows phase-slice briefs. This file remains the **shared registry**
+  for both slices: verified current state, binding decisions D1–D8,
+  requirements. Each slice brief adds its own scope, acceptance
+  criteria, and verification commands — a slice session reads this file
+  AND its slice brief end to end.
 
 ## Precondition — SATISFIED (2026-12-20)
 
@@ -594,3 +603,26 @@ Get-ChildItem deploy/helm -Directory | Where-Object { $_.Name -ne "library-chart
 git grep -n "TODO\|FIXME\|XXX" -- services/execution services/progress sandbox-image
 git grep -n "password\s*=\s*\"" -- services/execution services/progress
 ```
+
+## Supervisor revision 1 (2026-12-20) — context-limit split
+
+The first Implementer session (started at this brief's issuance) died on
+the harness context ceiling (accumulated prompt 124.6k tokens + 8k max
+output > 131k limit; requests are never truncated) after producing:
+
+- commit `e6fc54a` (local only, unpushed): CHECKLIST P4 tracker row
+  `issued → in-progress`;
+- uncommitted working-tree WIP: the execution API skeleton (pom +
+  application.yml + `api/` DTOs + `internal/` domain/client classes +
+  migrations V1–V2 — full inventory and review items in the P4a brief
+  § Inherited state).
+
+No worker code, sandbox image, learning judging endpoint, progress
+changes, tests, live probes, or Reply were produced. The phase is split
+into **P4a (execution core)** and **P4b (progress)** per the plan's
+phase-slice allowance; decisions D1–D8 in this file are unchanged and
+bind both slices. Gate structure: P4a receives an interim gate verdict
+in its own brief (§ Gate verdict); the **Phase 4 acceptance verdict is
+recorded in this file** after P4b's gate. D8's CHECKLIST instruction is
+superseded: slice rows P4a/P4b carry the lifecycle; the P4 row records
+the phase verdict at the end.

@@ -102,7 +102,9 @@ appended to the same file under `## Reply`. Lifecycle:
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
 | P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
-| P4 | 4 — Execution + Progress | **in-progress** 2026-12-20 — ADR-010 accepted at issuance; readiness snapshot produced the same day (overdue per plan step 5); Implementer session started on the brief | `docs/briefs/P4-execution-progress.md` |
+| P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). Phase verdict to be recorded here after P4b's gate | `docs/briefs/P4-execution-progress.md` (shared registry) |
+| P4a | 4a — Execution core (API/worker/sandbox/judging content) | **in-progress** 2026-12-20 — slice brief issued; inherits the dead session's uncommitted WIP (inventory + review items in the brief); fresh Implementer session starting | `docs/briefs/P4a-execution-core.md` |
+| P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **issued** 2026-12-20 — queued behind the P4a gate verdict | `docs/briefs/P4b-progress.md` |
 
 ## Phase status
 
@@ -150,7 +152,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P4 issued — Implementer session next)
+## Current resume point (2026-12-20, P4 split — P4a Implementer running)
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
 audit complete; **ADR-010 accepted at issuance** (execution gets
@@ -159,18 +161,24 @@ exception; worker model, sandbox hardening, verdict contract, and
 hidden-test containment in ADR-010 § Decision + brief decisions D1–D8).
 Next free ADR number: **ADR-011**.
 
-**Action for the next session:** start a fresh Implementer session on
-`docs/briefs/P4-execution-progress.md` (per `.kilo/agent/implementer.md`).
-The brief is self-contained: verified current state, scope boundaries,
-binding decisions, acceptance criteria AC1–AC8, and the verification
-command list. The Implementer replies in the brief, updates CHECKLIST +
-RUNBOOK in its commit, ticks no phase box, writes no gate verdict, and
-does NOT push (Supervisor pushes at the gate).
+**Action for the next session:** the P4a Implementer session is starting
+on `docs/briefs/P4a-execution-core.md` (slice A; it also reads the
+umbrella registry `docs/briefs/P4-execution-progress.md` and ADR-010).
+On its Reply: run the P4a interim gate (independent re-verification +
+verdict in the P4a brief § Gate verdict), then start the P4b session on
+`docs/briefs/P4b-progress.md`. The Implementer replies in the brief,
+updates CHECKLIST + RUNBOOK in its commit, ticks no phase box, writes
+no gate verdict, and does NOT push (Supervisor pushes at the gate).
 
 Ledger corrections made at issuance (Supervisor): Phase 3 box ticked
 (gate verdict already recorded in `8ce3b0d`); P4 tracker row added; the
 overdue readiness snapshot (plan step 5 — every 3 phases) produced as
-`docs/readiness-snapshot-2026-12-20.md`.
+`docs/readiness-snapshot-2026-12-20.md`. **Revision 1 (same day):** the
+first Implementer session died on the harness context ceiling (124.6k +
+8k > 131k) after `e6fc54a` (tracker row, local only) + uncommitted
+execution-API WIP; P4 split into P4a/P4b slice briefs (umbrella =
+shared registry, decisions D1–D8 unchanged); P4a inherits the WIP
+(inventory + review items in the P4a brief).
 
 **What is NOT done (next run picks these up, in order):**
 
