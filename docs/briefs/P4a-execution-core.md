@@ -677,3 +677,60 @@ alive; add a regression assertion if feasible; rebuild the execution
 image and re-verify worker Running + preflight/poll loop. F14 itself is
 confirmed fixed by the preflight OK above. Logs:
 `C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\worker-fix.log`.
+
+## Supervisor revision 4 (micro-fix, 2026-12-20)
+
+**Finding F16 (blocking, this slice)** — Supervisor independently verified:
+`SubmissionWorker.start()` (`SubmissionWorker.java:94`) marks the poll thread
+daemon (`pollThread.setDaemon(true)`). Under
+`--spring.main.web-application-type=none` no non-daemon thread remains after
+`main` returns, so the worker JVM exits **0** immediately and the Spring
+shutdown hook stops the context — contradicting the class Javadoc ("keeps the
+worker JVM alive (the container shows Running, never Exited(0))"). Evidence:
+worker state `exited | 0` with logs `preflight OK` → `Execution worker
+started` → `Execution worker stopped` within ~0.05s
+(`worker-fix.log`). F14 is confirmed fixed by revision 3
+(`GroupAdd=[0]`, preflight OK).
+
+**Revision-4 scope (only these):**
+
+1. `services/execution/src/main/java/com/leetcode150/execution/internal/worker/SubmissionWorker.java`
+   — remove `pollThread.setDaemon(true)` (default non-daemon) at line 94 so
+   the poll thread keeps the non-web worker JVM alive. Do not change
+   `stop()`, `isRunning()`, startup recovery, `preflight()`, or any judging
+   behaviour; touch the surrounding Javadoc/comment only if needed.
+2. Regression check (if cleanly feasible with the module's existing test
+   dependencies — no new dependencies): a focused unit test asserting
+   `start()` leaves the poll thread non-daemon and `stop()` terminates it
+   (mock collaborators). If the harness cost is not justified, state why in
+   the Reply and skip; do not over-engineer. **Maven caution:** the
+   Supervisor's full-reactor integration run may still be writing `target/`
+   — check `C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\integration.log`
+   for an `MVN_EXIT=` marker; if absent, do not run Maven concurrently (do
+   the Docker rebuild/verification first; run the targeted test only after
+   the marker appears, or report it as not run). Do NOT run full suites.
+3. Do NOT run live probes, the fail-fast demo, or DB/Vault steps
+   (gate-executed on re-run).
+
+**Verification (by the Implementer):**
+
+- Rebuild the shared execution image:
+  `docker compose -f deploy/docker-compose.yml --profile full build execution`
+  (`execution-worker` and `execution` share image
+  `leetcode150/execution:latest`). Then
+  `docker compose -f deploy/docker-compose.yml --profile full up -d --force-recreate execution-worker execution`
+  so both containers run the rebuilt image; confirm the execution API
+  health is still UP.
+- Wait ~10–15s, then `docker compose -f deploy/docker-compose.yml ps -a`:
+  `execution-worker` must show **Running** (not exited). Redirect worker
+  logs to `C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\worker-fix2.log`
+  and confirm: preflight OK, `Execution worker started`, no
+  `Execution worker stopped`, still Running after the wait.
+- If the worker still exits: STOP, append observations to the Reply, leave
+  tree clean, report — do not improvise architecture.
+
+**Reply / ledger:** append a short `### Reply — Implementer (revision 4)`
+with what changed + Running evidence. Update the CHECKLIST P4a row suffix to
+`revision 4 fix landed — gate re-run pending`. Commit locally on top of HEAD
+(do NOT push). Final message: commit hash, files changed, Running evidence
+(state + 2–3 log lines), anything unexpected.
