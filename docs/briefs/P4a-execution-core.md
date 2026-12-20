@@ -564,3 +564,70 @@ silent drop), `compile8.log` (FIX 2), `hygiene-final.log`
 
 `services/progress/**` and `common/**` untouched (git status verified).
 No phase box ticked, no gate verdict written. No push.
+
+---
+
+## Gate verdict — P4a interim (2026-12-20, Supervisor) — **FAIL**
+
+Independent gate verification (logs under
+`C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\`; the compose stack
+was found DOWN at gate start — only Vault was up — and was rebuilt):
+
+| Check | Result |
+|---|---|
+| Unit suite (full reactor) | BUILD SUCCESS, 153 tests, 0 failures/errors/skipped — matches Reply |
+| F12 replay (execution V1–V2, fresh schema `CREATE SCHEMA execution`) | CLEAN; 2 tables (submission, outbox_event); sanity count 0 |
+| Helm | 9/9 app charts render exit 0 (library-chart dependency exercised) |
+| Hygiene (TODO/FIXME/XXX, plaintext passwords, `@Autowired` in main) | clean (grep exit 1) |
+| Scope (`3bf060d`) | 61 files; no `common/**`, no `services/progress/**` |
+| Live Flyway proof | `ldb_execution` created; history rows = Schema Creation + V1 + V2, all `success = t`; execution API `/actuator/health` UP |
+| **execution-worker** | **FAILED** — preflight: `Docker daemon unreachable`, cause `java.net.BindException: Permission denied` on `/var/run/docker.sock` inside the container (socket `srw-rw---- root:root`; image user `1001:1001`) → exits 1 → no judging; live probes/F4a closure blocked |
+| Live probes, fail-fast demo, full-reactor integration | NOT YET — blocked / queued (integration suite running at verdict time) |
+
+**Findings:**
+
+- **F14 (blocking, this slice)** — the worker container's non-root user
+  (1001:1001) cannot connect to the mounted Docker socket (`root:root`
+  0660 on Docker Desktop). The socket IS mounted (worker only, ADR-010
+  §3); the process lacks permission. Evidence: `Worker preflight failed:
+  Docker daemon unreachable` → `BindException: Permission denied`; socket
+  probe inside a container: `srw-rw---- 1 root root /var/run/docker.sock`;
+  worker image `Config.User = 1001:1001`. Fix: compose `group_add` on
+  `execution-worker` (Docker Desktop: root group 0; Linux: `DOCKER_GID`),
+  plus a RUNBOOK troubleshooting note. The preflight fail-fast itself
+  behaved correctly (loud, non-zero exit, cause chain preserved) — that
+  behaviour is NOT the defect.
+- **F15 (non-blocking, dependency hygiene)** — docker-java 3.7.1 literal
+  pin (`services/execution/pom.xml`) joins the F10/F13 class.
+- **F9 note extended** — the execution→learning `RestClient` uses the
+  static builder pattern (no injected `ObservationRegistry`, same as F9's
+  `UserRoleClient`); trace discontinuity on that hop (correlation-id leg
+  preserved). Out of P4a scope; proposal for the F9 follow-up.
+
+## Supervisor revision 3 (micro-fix, 2026-12-20)
+
+**Scope (only these):**
+
+1. `deploy/docker-compose.yml` — `execution-worker` service: add
+   `group_add` so the container process can use the mounted socket:
+   `group_add: ["${DOCKER_GID:-0}"]` with a comment explaining
+   platform-neutrality (0 = root group on Docker Desktop; on Linux
+   `DOCKER_GID=$(stat -c %g /var/run/docker.sock)`). Do NOT switch the
+   container to root; do NOT move the socket mount anywhere else.
+2. `docs/RUNBOOK.md` — Phase 4: the socket group requirement
+   (`DOCKER_GID`) + the failure signature (`BindException: Permission
+   denied` / "daemon unreachable" with the socket mounted).
+3. Optional hygiene (same commit): the preflight error-message suggestion
+   from the Reply § 4 (minor) — leave unless a one-line improvement fits
+   the existing cause chain.
+
+**Verification (by the Implementer):**
+`docker compose -f deploy/docker-compose.yml --profile full up -d execution-worker`
+→ `docker compose ps` shows `execution-worker` **Running**; its logs show
+preflight OK and the poll loop (no exit). Do NOT run live probes, the
+fail-fast demo, or DB/Vault steps (gate-executed on re-run).
+
+**Reply/ledger:** append a short `### Reply — Implementer (revision 3)`
+note (what changed + the Running evidence); flip the CHECKLIST P4a row
+suffix to `revision 3 fix landed — gate re-run pending`; commit locally;
+no push. Then the gate re-runs the blocked checks + integration + verdict.
