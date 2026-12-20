@@ -1,2 +1,4 @@
 app:
   replicaCount: 1
+  image:
+    repository: leetcode150/notification

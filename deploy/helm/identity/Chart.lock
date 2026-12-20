@@ -1,0 +1,6 @@
+dependencies:
+- name: library-chart
+  repository: file://../library-chart
+  version: 0.1.0
+digest: sha256:33ea196c52807f9948e89617e3e5a43c3ad3c09f4eb80c2832df74fa32df6cc3
+generated: "2026-12-19T18:19:35.9898932-06:00"

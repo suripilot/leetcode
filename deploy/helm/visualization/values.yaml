@@ -1,7 +1,7 @@
 app:
   nameOverride: visualization
   image:
-    repository: leetcode150/visualization
+    repository: gallantsuri1/visualization
     tag: latest
   service:
     port: 8084

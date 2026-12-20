@@ -21,6 +21,10 @@ spec:
         {{- include "library-chart.selectorLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "library-chart.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:

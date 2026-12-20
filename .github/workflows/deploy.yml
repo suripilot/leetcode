@@ -44,5 +44,6 @@ jobs:
               --create-namespace \
               --wait \
               -f "$chart/values-${{ inputs.environment }}.yaml" \
+              --set "app.image.repository=gallantsuri1/${name}" \
               --set "app.image.tag=${tag}"
           done

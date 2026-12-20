@@ -1,7 +1,7 @@
 app:
   nameOverride: notification
   image:
-    repository: leetcode150/notification
+    repository: gallantsuri1/notification
     tag: latest
   service:
     port: 8087

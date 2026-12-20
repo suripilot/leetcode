@@ -1,7 +1,7 @@
 app:
   nameOverride: execution
   image:
-    repository: leetcode150/execution
+    repository: gallantsuri1/execution
     tag: latest
   service:
     port: 8085

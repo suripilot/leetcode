@@ -1,7 +1,7 @@
 app:
   nameOverride: user-rbac
   image:
-    repository: leetcode150/user-rbac
+    repository: gallantsuri1/user-rbac
     tag: latest
   service:
     port: 8082

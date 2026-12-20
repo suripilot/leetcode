@@ -1,6 +1,6 @@
 apiVersion: v2
 name: execution
-description: Execution service: sandboxed code execution API
+description: "Execution service: sandboxed code execution API"
 type: application
 version: 0.1.0
 appVersion: "0.1.0-SNAPSHOT"

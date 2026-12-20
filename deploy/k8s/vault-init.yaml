@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-init
+  namespace: leetcode150
+  labels:
+    app: vault-init
+    app.kubernetes.io/name: vault-init
+    app.kubernetes.io/part-of: leetcode150
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: vault-init
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: vault-init
+          image: hashicorp/vault:2.2
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/scripts/init-secrets.sh"]
+          env:
+            - name: VAULT_ADDR
+              value: http://vault:8200
+            - name: VAULT_TOKEN
+              value: dev-root-token
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+            - name: EXECUTION_SANDBOX_IMAGE
+              value: leetcode150/execution-sandbox:latest
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: vault-init-script

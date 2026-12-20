@@ -1,6 +1,6 @@
 apiVersion: v2
 name: user-rbac
-description: User RBAC service: roles and permissions administration
+description: "User RBAC service: roles and permissions administration"
 type: application
 version: 0.1.0
 appVersion: "0.1.0-SNAPSHOT"

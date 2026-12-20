@@ -1,7 +1,7 @@
 app:
   nameOverride: learning
   image:
-    repository: leetcode150/learning
+    repository: gallantsuri1/learning
     tag: latest
   service:
     port: 8083

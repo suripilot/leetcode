@@ -24,7 +24,8 @@ spec:
   ingress:
     - {}
 ---
-# Backend services accept traffic only from the gateway.
+# identity serves the gateway (auth routes) and every service in the
+# namespace (JWKS fetching), so it accepts traffic from the whole namespace.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -38,10 +39,9 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: gateway
+        - podSelector: {}
 ---
+# Remaining backend services accept traffic only from the gateway.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -160,3 +160,28 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: gateway
+---
+# Shared infrastructure (postgres, redis, vault, config-server) accepts
+# traffic from any pod in the namespace: services fetch secrets from Vault
+# and config from config-server, connect to postgres/redis, and the
+# vault-init job seeds secrets. Kubelet probes are exempt (host-generated).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-infra-from-namespace
+  namespace: leetcode150
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - postgres
+          - redis
+          - vault
+          - config-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}

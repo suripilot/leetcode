@@ -72,3 +72,83 @@ docker compose --profile full down -v       # stop and drop volumes (wipes DBs)
 3. Database credentials are **only** read from Vault
    (`spring.datasource.username` / `spring.datasource.password` under
    `secret/<service-name>`); nothing secret is committed to the repository.
+
+## Deploy to minikube
+
+```sh
+minikube start --driver=docker --cpus=4 --memory=6144 --addons=ingress --wait=all
+# build the stack locally first (docker compose), then load every image the
+# cluster needs — the minikube node cannot see the host Docker daemon:
+docker compose --profile full build
+foreach ($img in <service images + postgres:17-alpine + redis:7-alpine + hashicorp/vault:2.2>) {
+  minikube image load $img
+}
+```
+
+1. `kubectl apply -f deploy/k8s/namespace.yaml`
+2. ConfigMaps and Secret (keep the shell scripts LF — CRLF breaks `sh`):
+
+   ```sh
+   kubectl -n leetcode150 create configmap postgres-init-sql --from-file=init-databases.sql=deploy/docker/postgres/init-databases.sql
+   kubectl -n leetcode150 create configmap vault-init-script --from-file=init-secrets.sh=deploy/vault/init-secrets.sh
+   kubectl -n leetcode150 create configmap config-repo --from-file=config-repo/
+   kubectl -n leetcode150 create secret generic vault-token --from-literal=token=dev-root-token
+   ```
+
+3. `kubectl apply -f deploy/k8s/` for `postgres.yaml`, `redis.yaml`,
+   `vault.yaml`, `config-server.yaml`, then `vault-init.yaml` (Job seeds
+   `secret/<service>` in Vault; wait for `Completed`).
+4. `kubectl apply -f deploy/k8s/networkpolicy.yaml` — **kindnetd enforces
+   NetworkPolicies**; the file keeps `default-deny-ingress` plus explicit
+   allows (gateway → all services, namespace → gateway for JWKS, namespace →
+   infra). Kubelet probes are exempt, so readiness/liveness keep working.
+5. Helm per service (release name **must** equal the service name so Service
+   DNS short names resolve):
+
+   ```sh
+   foreach ($svc in gateway,identity,user-rbac,learning,visualization,execution,progress,notification,analytics) {
+     helm upgrade --install $svc deploy/helm/$svc -n leetcode150 -f deploy/helm/$svc/values-dev.yaml --wait
+   }
+   ```
+
+   `values-dev.yaml` scales to 1 replica and points images at the locally
+   loaded `leetcode150/<service>` tags.
+6. Verify:
+
+   ```sh
+   kubectl -n leetcode150 port-forward svc/gateway 8080:8080
+   curl.exe http://localhost:8080/actuator/health        # 200
+   curl.exe http://localhost:8080/api/v1/auth/login      # 404 until identity controllers land
+   curl.exe http://localhost:8080/api/v1/problems        # 401 (JWT enforced)
+   ```
+
+Gotchas: do **not** set `command:` on the Vault container (k8s `command`
+overrides the image ENTRYPOINT `docker-entrypoint.sh`, breaking `server
+-dev`); the shared chart must not be `type: library` or Helm renders zero
+dependency resources; chart `description:` values containing `:` must be
+quoted in `Chart.yaml`.
+
+## CI/CD — Docker Hub images
+
+`Release` (`.github/workflows/release.yml`) builds every module
+(`config-server`, `gateway`, `identity`, `user-rbac`, `learning`,
+`visualization`, `execution`, `progress`, `notification`, `analytics`) with
+`deploy/docker/Dockerfile.service` and pushes to Docker Hub as
+`docker.io/gallantsuri1/<module>` on every push to `master` (tags: `latest`
+plus `sha-<commit>`), using GitHub Actions cache per module.
+
+Required GitHub repository secrets (Settings → Secrets and variables →
+Actions):
+
+| Secret | Value |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | `gallantsuri1` |
+| `DOCKERHUB_TOKEN` | Docker Hub access token with **Read, Write, Delete** scope (hub.docker.com → Account Settings → Security → Access Tokens → New) |
+
+Helm charts default to `gallantsuri1/<service>:latest`; `values-dev.yaml`
+overrides the repository to the locally built `leetcode150/<service>` images
+used by `minikube image load`. `Deploy` (`.github/workflows/deploy.yml`)
+always pins `app.image.repository=gallantsuri1/<service>` and the chosen tag.
+If the Docker Hub repositories are private, create an `imagePullSecret` in
+the cluster and set `app.imagePullSecrets` on the release (supported by the
+library chart).

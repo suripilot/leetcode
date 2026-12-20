@@ -1,7 +1,7 @@
 app:
   nameOverride: progress
   image:
-    repository: leetcode150/progress
+    repository: gallantsuri1/progress
     tag: latest
   service:
     port: 8086
