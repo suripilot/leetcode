@@ -2,8 +2,7 @@
 
 - Phase: 3 prerequisite (slice P3-0) — closes CHECKLIST follow-up **F4b**
 - Issued: 2026-12-20 by Supervisor
-- Status: replied (Revision 1 completion 2026-12-20 — fixes + four test
-  trees + AC2/AC3/AC4 green; awaiting gate verdict)
+- Status: **gate-PASS** (verdict 2026-12-20, § Gate verdict below — F4b closed)
 
 Gate: the standing Phase Gate Checklist in `docs/CHECKLIST.md`. The phase-specific
 criterion is the F4b finding itself (`docs/briefs/P2-identity-rbac.md` § Gate
@@ -616,3 +615,51 @@ Local only (**not pushed**), single commit containing: the two authorized
 SQL fixes, the four new test trees, the learning test's `type = 'SQL'`
 correction, the CHECKLIST updates, the RUNBOOK line, and this Reply +
 status change.
+
+## Gate verdict (Supervisor, 2026-12-20)
+
+**PASS** — no findings. **F4b is hereby closed.**
+
+Every Reply claim was independently re-verified at the gate (commit
+`d63c3a8`, tree clean, 3 commits ahead of origin at verdict time):
+
+- **SQL scope:** `git show d63c3a8` on both migration files — exactly the
+  two authorized edits (learning V2 `SELECT p.id, t.id`; visualization V1
+  padded UUID `00000000-0000-0000-0000-000000000101`), one token each,
+  nothing else touched.
+- **F12 sweep (gate re-run):** fresh throwaway `postgres:17-alpine`, all
+  **11** committed migration files, fresh schemas per service,
+  `ON_ERROR_STOP=1`: **11/11 CLEAN**; learning counts 23|150|2|2;
+  visualization primitive `00000000-0000-0000-0000-000000000101 |
+  array-hashmap`.
+- **AC2 (gate re-run):** `mvn test` exit 0, BUILD SUCCESS, **89 unit**
+  (sum of 11 module summaries — identical to the claim);
+  `mvn test "-DexcludedGroups=" "-Dgroups=integration"` exit 0,
+  BUILD SUCCESS, **32/32** (2+13+12+1+1+1+1+1 across the eight
+  integration classes) — identical to the Reply.
+- **AC3 (gate re-run):** live container logs show "Successfully applied"
+  for all five services (execution times match the Reply's paste to the
+  millisecond); psql probes: `ldb_learning` 23|150|2|2 with history 4 ok /
+  0 failed (3 SQL + 1 SCHEMA marker — independently corroborating the
+  `type = 'SQL'` test fix), `ldb_visualization` padded UUID +
+  array-hashmap, notification/progress/analytics carry their baseline
+  tables; every history `success = true`, zero failed rows anywhere. 21
+  containers healthy; the five were recreated by the Implementer's build;
+  monitoring untouched (Up 33–34 min, never rebuilt).
+- **AC4:** hygiene greps clean at the gate (exit 1, tracked); CHECKLIST +
+  RUNBOOK confirmed inside commit `d63c3a8`; no phase box ticked and no
+  verdict written by the Implementer — scope discipline respected.
+- **Process:** the escalation was handled exactly per the brief's stop
+  clause (no silent SQL edits); ADR-009 accepted with the Supervisor's
+  independent verification recorded in the ADR; Revision 1 authorized
+  only the two fixes; the completion Reply corrected the "7 of 9"
+  tally itself.
+
+Standing-gate items: Code n/a (no production code beyond SQL), Tests ✓
+(integration-tagged, full reactor green), Observability n/a (no new
+endpoints; baseline intact), Delivery ✓ (compose healthy; docs in the
+same commit; deviation ADR'd), **Migrations ✓** (F12 replay, twice).
+
+Phase 3's blocking condition is cleared: learning's migrations —
+including the catalog seed — apply on a fresh DB and on the live stack.
+Push follows with CI + Release verification per the F6 precedent.

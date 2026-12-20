@@ -100,7 +100,8 @@ appended to the same file under `## Reply`. Lifecycle:
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
-| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | replied 2026-12-20 (**Revision 1** complete) — two approved SQL fixes applied; four test trees; 89 unit + 32/32 integration green; live proof on the rebuilt five-service stack (catalog seed applied: 150/23/2/2); awaiting gate verdict | `docs/briefs/P3-0-flyway-autoconfig.md` |
+| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
+| P3 | 3 — Learning + Visualization | issued 2026-12-20 | `docs/briefs/P3-learning-visualization.md` |
 
 ## Phase status
 
@@ -144,39 +145,45 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P3-0 Revision 1 REPLIED — awaiting gate verdict)
+## Current resume point (2026-12-20, P3-0 gate PASSED — P3 issued, implementation in flight)
 
-P3-0 Revision 1 (2026-12-20): **replied**. The two authorized one-token SQL
-fixes are applied (learning V2 `p.id`; visualization V1 padded UUID —
-`git diff` confirmed exactly those two lines); the four remaining
-integration test trees landed; AC2 green (89 unit + 32/32 integration,
-BUILD SUCCESS); AC3 live proof captured on the rebuilt five-service stack
-(Flyway applied everywhere from `null`; learning catalog seeded: 150
-problems / 23 categories / 2 topics / 2 links; visualization primitive with
-the padded UUID; all five histories `success = true`; 21 containers
-healthy, monitoring untouched); AC4 hygiene greps clean + CHECKLIST/RUNBOOK
-updated in the same commit. Raw evidence in
-`docs/briefs/P3-0-flyway-autoconfig.md` § Reply → Revision 1 completion.
-Commit is local-only (push withheld; Supervisor pushes at gate).
+P3-0 (Flyway autoconfig, F4b): **gate-PASS 2026-12-20, no findings — F4b
+CLOSED.** The gate independently re-verified every Revision 1 claim at
+commit `d63c3a8`: SQL scope = exactly the two authorized one-token edits;
+F12 sweep on the committed files = 11/11 CLEAN on a fresh
+`postgres:17-alpine` (learning 23|150|2|2; visualization padded UUID);
+both Maven suites re-run (89 unit + 32/32 integration, BUILD SUCCESS);
+live Flyway proof re-confirmed on all five services (every history
+`success = true`; monitoring untouched); hygiene greps clean; CHECKLIST +
+RUNBOOK inside the same commit; no phase box ticked and no verdict written
+by the Implementer. Full evidence in
+`docs/briefs/P3-0-flyway-autoconfig.md` § Gate verdict.
+
+**Phase 3 (Learning + Visualization): issued 2026-12-20** —
+`docs/briefs/P3-learning-visualization.md`; binding decisions D1–D8; next
+free ADR number **ADR-010**. Precondition satisfied by the P3-0 gate:
+learning's migrations (incl. the 150-problem / 23-category catalog seed)
+apply on fresh DBs and on the live compose stack. Implementer dispatched;
+one pass per the brief, then the P3 gate.
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **P3-0 gate verdict** (Supervisor): independent verification of the
-   Revision 1 evidence; the verdict formally closes F4b (F4b is currently
-   annotated fix-landed/AC3-proven, not closed).
-2. Then **Phase 3** — the P3 brief (Learning + Visualization) is drafted and
-   staged in the Supervisor's temp area (`brief-P3-draft.md`); it issues only
-   after the P3-0 gate passes. The blocking condition is cleared: learning's
-   migrations (incl. the catalog seed) now apply on a fresh DB and on the
-   live stack.
+1. **Phase 3 implementation** (Implementer): catalog APIs, Two Sum rich
+   content (`V4__two_sum_content.sql`), visualization step schema + content
+   (`V2__visualization_content.sql`), AC1–AC8, RUNBOOK + CHECKLIST in the
+   same commit, Reply appended, local commit only (no push).
+2. **P3 gate** (Supervisor): independent re-verification incl. the standing
+   Migrations replay (F12) over learning V1–V4 + visualization V1–V2;
+   verdict in the brief; push + CI/Release check follow.
 
-**Environment at gate time:** Docker Desktop running; compose stack up and
-healthy with `--profile full --profile monitoring` (21 containers; all six
-monitoring services healthy; the identity image includes the `d0eef6f`
-register log line); Vault seeded (dev-root-token); gateway :8080; Prometheus
-:9090; Grafana :3000 (dev admin `admin`/`admin`, anonymous Viewer enabled);
-Loki :3100; Tempo :3200; MailHog :8025; identity host-internal. minikube is
-NOT running (AC8 was verified cluster-free).
+**Environment at resume time:** Docker Desktop running; compose stack up and
+healthy with `--profile full --profile monitoring` (21 containers; the five
+Flyway services were rebuilt at P3-0 and carry applied migrations — learning
+catalog seeded 150/23/2/2, visualization primitive present); Vault seeded
+(dev-root-token); gateway :8080; Prometheus :9090; Grafana :3000 (dev admin
+`admin`/`admin`, anonymous Viewer enabled); Loki :3100; Tempo :3200;
+MailHog :8025; identity host-internal. Minikube is NOT running (the
+cluster-free AC8 precedent holds).
 
 ## Follow-ups (non-blocking, carried from phase gates)
 
@@ -210,6 +217,10 @@ From the Phase 2 gate (details + evidence in `docs/briefs/P2-identity-rbac.md`
   incl. the catalog seed — 150 problems / 23 categories; every history row
   `success = true`). F4b annotated **fix-landed / AC3-proven**; formal
   closure at the P3-0 gate verdict.
+  **Resolved 2026-12-20 (P3-0 gate PASS):** gate re-verification
+  confirmed — independent 11/11 sweep on the committed files, 89 unit +
+  32/32 integration green, live Flyway proof on all five services
+  (every history `success = true`). **Closed.**
 - **F5** — gateway routing still has no contract tests (standing since Phase 1).
 - **F6** — commit `5e3632a` is local-only (push withheld); verify CI green on
   push. Resolved 2026-12-20: pushed; CI + Release green on `master`.
