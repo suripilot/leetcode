@@ -101,7 +101,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
-| P3 | 3 — Learning + Visualization | issued 2026-12-20 | `docs/briefs/P3-learning-visualization.md` |
+| P3 | 3 — Learning + Visualization | replied 2026-12-20 — evidence in the brief's "Reply" section; work committed locally (not pushed) | `docs/briefs/P3-learning-visualization.md` |
 
 ## Phase status
 
@@ -145,7 +145,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P3-0 gate PASSED — P3 issued, implementation in flight)
+## Current resume point (2026-12-20, P3-0 gate PASSED — P3 REPLIED, gate pending)
 
 P3-0 (Flyway autoconfig, F4b): **gate-PASS 2026-12-20, no findings — F4b
 CLOSED.** The gate independently re-verified every Revision 1 claim at
@@ -159,31 +159,41 @@ RUNBOOK inside the same commit; no phase box ticked and no verdict written
 by the Implementer. Full evidence in
 `docs/briefs/P3-0-flyway-autoconfig.md` § Gate verdict.
 
-**Phase 3 (Learning + Visualization): issued 2026-12-20** —
-`docs/briefs/P3-learning-visualization.md`; binding decisions D1–D8; next
-free ADR number **ADR-010**. Precondition satisfied by the P3-0 gate:
-learning's migrations (incl. the 150-problem / 23-category catalog seed)
-apply on fresh DBs and on the live compose stack. Implementer dispatched;
-one pass per the brief, then the P3 gate.
+**Phase 3 (Learning + Visualization): REPLIED 2026-12-20** —
+`docs/briefs/P3-learning-visualization.md` § Reply; Status `replied`.
+Single pass per the brief, binding decisions D1–D8 honoured, **no ADR
+needed** (next free number remains **ADR-010**). Landed: learning catalog
++ detail APIs over the seeded 150/23 catalog with hidden-test-case
+stripping; Two Sum rich content `V4__two_sum_content.sql` (sections A–I,
+all-original prose/code, one PUBLISHED v1); visualization step-schema
+(JSON Schema draft 2020-12) + two-layer validator + seeded Two Sum
+walkthrough `V2__visualization_content.sql` (plain UUID problem reference,
+no cross-DB FK). In-service `PROBLEM_VIEW` method security (no gateway/
+security-config changes). Evidence: full reactor unit suite green
+(111 tests), full reactor integration pass green (51 tests — learning 12,
+visualization 9, real Testcontainers coverage for both), F12 replay clean twice on a
+throwaway `postgres:17-alpine` (learning V1–V4 + visualization V1–V2,
+`ON_ERROR_STOP=1`, second run immediately pre-reply), live gateway probes
+for AC1–AC6 incl. `correlation.id`-stamped traces and request-scoped ECS
+log lines, `helm template` 10/10 charts render, hygiene greps clean.
+CHECKLIST + RUNBOOK updated in the same commit. **Not pushed** (Supervisor
+handles push/CI at gate). Phase 3 box deliberately NOT ticked — gate-graded.
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **Phase 3 implementation** (Implementer): catalog APIs, Two Sum rich
-   content (`V4__two_sum_content.sql`), visualization step schema + content
-   (`V2__visualization_content.sql`), AC1–AC8, RUNBOOK + CHECKLIST in the
-   same commit, Reply appended, local commit only (no push).
-2. **P3 gate** (Supervisor): independent re-verification incl. the standing
+1. **P3 gate** (Supervisor): independent re-verification incl. the standing
    Migrations replay (F12) over learning V1–V4 + visualization V1–V2;
    verdict in the brief; push + CI/Release check follow.
+2. **Phase 4** (Execution + Progress) after the gate.
 
 **Environment at resume time:** Docker Desktop running; compose stack up and
-healthy with `--profile full --profile monitoring` (21 containers; the five
-Flyway services were rebuilt at P3-0 and carry applied migrations — learning
-catalog seeded 150/23/2/2, visualization primitive present); Vault seeded
-(dev-root-token); gateway :8080; Prometheus :9090; Grafana :3000 (dev admin
-`admin`/`admin`, anonymous Viewer enabled); Loki :3100; Tempo :3200;
-MailHog :8025; identity host-internal. Minikube is NOT running (the
-cluster-free AC8 precedent holds).
+healthy with `--profile full --profile monitoring` (21 containers); learning
++ visualization rebuilt from the P3 work commit and healthy (Flyway applied
+V4 / V2 on their live schemas); Vault seeded (dev-root-token); gateway
+:8080; Prometheus :9090 (learning :8083 + visualization :8084 targets up);
+Grafana :3000 (dev admin `admin`/`admin`, anonymous Viewer enabled);
+Loki :3100; Tempo :3200; MailHog :8025; identity host-internal. Minikube is
+NOT running (the cluster-free AC8 precedent holds).
 
 ## Follow-ups (non-blocking, carried from phase gates)
 
@@ -230,10 +240,17 @@ From the Phase 2.5 gate (details + evidence in
 
 - **F7** — gateway spans lack the `correlation.id` attribute (reactive MDC
   best-effort; identity spans carry it; the round trip is one trace via W3C).
-  Follow-up: reactive-context-based gateway span processor.
+  Follow-up: reactive-context-based gateway span processor. **P3 update
+  (2026-12-20):** re-confirmed live — learning/visualization spans carry the
+  client-sent `X-Correlation-Id` as `correlation.id` end-to-end; only the
+  gateway's own spans lack it.
 - **F8** — pre-existing gateway `UnsupportedOperationException` logged on
   committed responses (`ReadOnlyHttpHeaders.set` in the reactive correlation
-  path; response still 201). Filter predates P2.5 (`e1b3cee`).
+  path; response still 201). Filter predates P2.5 (`e1b3cee`). **P3 update
+  (2026-12-20):** re-confirmed live on every P3 gateway probe — fires on
+  committed 200 responses too (ERROR-level noise + connection churn;
+  responses deliver correctly). Still a follow-up candidate; gateway is out
+  of P3 scope.
 - **F9** — identity→user-rbac trace discontinuity: the outbound RestClient
   is not instrumented, so the hop starts its own trace.
 - **F10** — `bcprov-jdk18on:1.82` literal pin in `services/identity/pom.xml`

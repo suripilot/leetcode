@@ -43,6 +43,10 @@ services' schemas (`learning`, `visualization`, `notification`, `progress`,
 `analytics`) now behave like `identity`/`rbac` (Boot 4 requires
 `spring-boot-flyway` next to `flyway-core` — see ADR-009, brief P3-0); the
 learning catalog seed (150 problems / 23 categories) applies with them.
+Phase 3 (brief P3) adds `learning` V4 (Two Sum rich content, one PUBLISHED
+version) and `visualization` V2 (per-problem `visualization.visualization`
+table + the seeded Two Sum walkthrough) — both apply on startup like the
+rest.
 
 ## Verify
 
@@ -182,6 +186,54 @@ The shared service token guards `/internal/v1/**` on user-rbac
 (`X-Service-Token` header); those endpoints are not routed through the
 gateway, and the k8s NetworkPolicy has an explicit identity → user-rbac allow
 rule. Login fails closed (503) when user-rbac is unreachable.
+
+## Phase 3 — Learning & visualization APIs
+
+Brief P3 added the catalog + rich-content read APIs. Both services are
+host-internal in compose (learning :8083, visualization :8084); probe them
+through the gateway (port 8080) with a JWT carrying the `PROBLEM_VIEW`
+authority — every seeded role has it (see the Auth section for login). No
+token → 401 at the gateway; a token lacking `PROBLEM_VIEW` → 403 from the
+service.
+
+| Endpoint | Service | Notes |
+| --- | --- | --- |
+| `GET /api/v1/categories` | learning | 23 categories (name, slug, position) each with its problem count — counts sum to 150 |
+| `GET /api/v1/problems` | learning | paged catalog (`page`/`size`, default 50); filters `categorySlug`, `difficulty` (EASY/MEDIUM/HARD); sorted by category position → problem position |
+| `GET /api/v1/problems/{slug}` | learning | metadata + topics + the PUBLISHED rich-content version when one exists (else `content: null`); hidden test cases are stripped from every response |
+| `GET /api/v1/visualizations/primitives` | visualization | primitive vocabulary (name + step spec: actions/targets) |
+| `GET /api/v1/visualizations` | visualization | summary per published walkthrough (problemId, primitive, version, step count) |
+| `GET /api/v1/visualizations/{problemId}/steps` | visualization | schema-validated step sequence; 404 when the problem has none |
+
+Content rules: rich content is versioned (`learning.problem_content`, at
+most one PUBLISHED version per problem — unique partial index, a second
+PUBLISHED insert fails with SQLState 23505); only `status = 'PUBLISHED'`
+rows are ever served. Visualization references learning's problem ids as
+plain UUIDs (no cross-DB FKs, no runtime cross-service reads). Every served
+step sequence is validated against the JSON Schema (draft 2020-12) plus the
+primitive spec's action/target vocabulary before it leaves the service.
+
+Query recipes (PowerShell 5.1 — note the `\"` quoting for the JSON body):
+
+```sh
+# Login (bootstrap admin, dev) and capture the token:
+$login = curl.exe -s -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: application/json" -d '{\"email\": \"admin@leetcode150.dev\", \"password\": \"Dev-Bootstrap-Admin-2026!\"}' | ConvertFrom-Json
+$tok = $login.accessToken
+
+# Catalog + filters + paging:
+curl.exe -s -H "Authorization: Bearer $tok" "http://localhost:8080/api/v1/categories"
+curl.exe -s -H "Authorization: Bearer $tok" "http://localhost:8080/api/v1/problems?categorySlug=hashmap&difficulty=EASY&size=5"
+
+# Two Sum detail (published v1 content; 3 visible test cases, hidden stripped):
+curl.exe -s -H "Authorization: Bearer $tok" "http://localhost:8080/api/v1/problems/two-sum"
+
+# Seeded Two Sum walkthrough (5 steps, scan/lookup/record vocabulary):
+curl.exe -s -H "Authorization: Bearer $tok" "http://localhost:8080/api/v1/visualizations/00000002-0000-4000-8000-00000000002c/steps"
+
+# Per-service metrics (host-internal; run from inside the network):
+docker compose exec -T learning wget -qO- http://localhost:8083/actuator/prometheus
+docker compose exec -T visualization wget -qO- http://localhost:8084/actuator/prometheus
+```
 
 ## Stop / reset
 

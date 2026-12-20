@@ -56,8 +56,8 @@ class LearningMigrationIntegrationTest {
         try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(),
                 POSTGRES.getUsername(), POSTGRES.getPassword())) {
 
-            // History table exists and V1-V3 all applied successfully.
-            assertEquals(List.of("1", "2", "3"),
+            // History table exists and V1-V4 all applied successfully.
+            assertEquals(List.of("1", "2", "3", "4"),
                     queryColumn(connection,
                             "select version from learning.flyway_schema_history where type = 'SQL' order by installed_rank"));
             assertEquals(0, queryCount(connection,
@@ -73,6 +73,13 @@ class LearningMigrationIntegrationTest {
             // V2 catalog seed — official plan figures (150 problems, 23 categories).
             assertEquals(150, queryCount(connection, "select count(*) from learning.problem"));
             assertEquals(23, queryCount(connection, "select count(*) from learning.category"));
+
+            // V4 Two Sum rich content — one PUBLISHED version seeded for two-sum.
+            assertEquals(1, queryCount(connection,
+                    "select count(*) from learning.problem_content where status = 'PUBLISHED'"));
+            assertEquals(List.of("00000002-0000-4000-8000-00000000002c"),
+                    queryColumn(connection,
+                            "select problem_id::text from learning.problem_content where version = 1"));
         }
     }
 

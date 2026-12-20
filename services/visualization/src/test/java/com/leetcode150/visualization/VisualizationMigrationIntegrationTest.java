@@ -56,17 +56,17 @@ class VisualizationMigrationIntegrationTest {
         try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(),
                 POSTGRES.getUsername(), POSTGRES.getPassword())) {
 
-            // History table exists and V1 applied successfully.
-            assertEquals(List.of("1"),
+            // History table exists and V1-V2 applied successfully.
+            assertEquals(List.of("1", "2"),
                     queryColumn(connection,
                             "select version from visualization.flyway_schema_history where type = 'SQL' order by installed_rank"));
             assertEquals(0, queryCount(connection,
                     "select count(*) from visualization.flyway_schema_history where success = false"));
 
-            // V1 baseline table exists.
+            // V1 baseline table + V2 content table exist.
             List<String> tables = queryColumn(connection,
                     "select table_name from information_schema.tables where table_schema = 'visualization'");
-            assertTrue(tables.containsAll(List.of("primitive", "flyway_schema_history")),
+            assertTrue(tables.containsAll(List.of("primitive", "visualization", "flyway_schema_history")),
                     "visualization schema tables: " + tables);
 
             // V1 seed row — the array-hashmap primitive with the ADR-009
@@ -76,6 +76,16 @@ class VisualizationMigrationIntegrationTest {
                     queryColumn(connection, "select id::text from visualization.primitive"));
             assertEquals(List.of("array-hashmap"),
                     queryColumn(connection, "select name from visualization.primitive"));
+
+            // V2 seed row — the Two Sum walkthrough: one PUBLISHED version with
+            // five steps on the array-hashmap primitive.
+            assertEquals(1, queryCount(connection,
+                    "select count(*) from visualization.visualization where status = 'PUBLISHED'"));
+            assertEquals(List.of("00000002-0000-4000-8000-00000000002c"),
+                    queryColumn(connection,
+                            "select problem_id::text from visualization.visualization"));
+            assertEquals(5, queryCount(connection,
+                    "select count(*) from visualization.visualization v, jsonb_array_elements(v.steps)"));
         }
     }
 

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leetcode150.example/schemas/visualization/step-sequence-2020-12.json",
+  "title": "Visualization step sequence",
+  "description": "Structural schema (draft 2020-12) for the step sequence served by the visualization service (brief P3, D5). Action/target vocabularies are defined by the primitive spec and enforced on top of this schema by StepSchemaValidator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["problemId", "primitive", "version", "steps"],
+  "properties": {
+    "problemId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Plain remote reference to the learning problem id (no cross-DB FK)."
+    },
+    "primitive": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the primitive from visualization.primitive."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered walkthrough steps; vocabulary is primitive-defined.",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "target", "data"],
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "object",
+          "description": "Renderer-relevant state for the step."
+        }
+      }
+    }
+  }
+}
