@@ -13,6 +13,8 @@ app:
     VAULT_URI: http://vault:8200
     CONFIG_SERVER_URI: http://config-server:8888
     IDENTITY_JWKS_URI: http://identity:8081/oauth2/jwks
+    SMTP_HOST: mailhog
+    SMTP_PORT: "1025"
   secretEnv:
     - name: VAULT_TOKEN
       secretKeyRef:

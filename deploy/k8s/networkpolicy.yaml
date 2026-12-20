@@ -161,10 +161,11 @@ spec:
             matchLabels:
               app.kubernetes.io/name: gateway
 ---
-# Shared infrastructure (postgres, redis, vault, config-server) accepts
-# traffic from any pod in the namespace: services fetch secrets from Vault
-# and config from config-server, connect to postgres/redis, and the
-# vault-init job seeds secrets. Kubelet probes are exempt (host-generated).
+# Shared infrastructure (postgres, redis, vault, config-server, mailhog)
+# accepts traffic from any pod in the namespace: services fetch secrets from
+# Vault and config from config-server, connect to postgres/redis, the
+# notification service hands mail to mailhog, and the vault-init job seeds
+# secrets. Kubelet probes are exempt (host-generated).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -180,6 +181,7 @@ spec:
           - redis
           - vault
           - config-server
+          - mailhog
   policyTypes:
     - Ingress
   ingress:
