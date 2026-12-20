@@ -101,7 +101,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
-| P3 | 3 — Learning + Visualization | replied 2026-12-20 — evidence in the brief's "Reply" section; work committed locally (not pushed) | `docs/briefs/P3-learning-visualization.md` |
+| P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
 
 ## Phase status
 
@@ -145,55 +145,46 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P3-0 gate PASSED — P3 REPLIED, gate pending)
+## Current resume point (2026-12-20, P3 gate PASSED — Phase 4 next)
 
-P3-0 (Flyway autoconfig, F4b): **gate-PASS 2026-12-20, no findings — F4b
-CLOSED.** The gate independently re-verified every Revision 1 claim at
-commit `d63c3a8`: SQL scope = exactly the two authorized one-token edits;
-F12 sweep on the committed files = 11/11 CLEAN on a fresh
-`postgres:17-alpine` (learning 23|150|2|2; visualization padded UUID);
-both Maven suites re-run (89 unit + 32/32 integration, BUILD SUCCESS);
-live Flyway proof re-confirmed on all five services (every history
-`success = true`; monitoring untouched); hygiene greps clean; CHECKLIST +
-RUNBOOK inside the same commit; no phase box ticked and no verdict written
-by the Implementer. Full evidence in
-`docs/briefs/P3-0-flyway-autoconfig.md` § Gate verdict.
+P3-0 (Flyway autoconfig, F4b): gate-PASS 2026-12-20, no findings — **F4b
+closed** (evidence in `docs/briefs/P3-0-flyway-autoconfig.md` § Gate verdict).
 
-**Phase 3 (Learning + Visualization): REPLIED 2026-12-20** —
-`docs/briefs/P3-learning-visualization.md` § Reply; Status `replied`.
-Single pass per the brief, binding decisions D1–D8 honoured, **no ADR
-needed** (next free number remains **ADR-010**). Landed: learning catalog
-+ detail APIs over the seeded 150/23 catalog with hidden-test-case
-stripping; Two Sum rich content `V4__two_sum_content.sql` (sections A–I,
-all-original prose/code, one PUBLISHED v1); visualization step-schema
-(JSON Schema draft 2020-12) + two-layer validator + seeded Two Sum
-walkthrough `V2__visualization_content.sql` (plain UUID problem reference,
-no cross-DB FK). In-service `PROBLEM_VIEW` method security (no gateway/
-security-config changes). Evidence: full reactor unit suite green
-(111 tests), full reactor integration pass green (51 tests — learning 12,
-visualization 9, real Testcontainers coverage for both), F12 replay clean twice on a
-throwaway `postgres:17-alpine` (learning V1–V4 + visualization V1–V2,
-`ON_ERROR_STOP=1`, second run immediately pre-reply), live gateway probes
-for AC1–AC6 incl. `correlation.id`-stamped traces and request-scoped ECS
-log lines, `helm template` 10/10 charts render, hygiene greps clean.
-CHECKLIST + RUNBOOK updated in the same commit. **Not pushed** (Supervisor
-handles push/CI at gate). Phase 3 box deliberately NOT ticked — gate-graded.
+**Phase 3 (Learning + Visualization): gate-PASS (PASS-WITH-FINDINGS)
+2026-12-20 — phase accepted.** The gate independently re-verified every
+Reply claim at commit `04d43a4`: scope = learning/visualization + docs only;
+targeted code review (V4 all-original prose + correct A–I section mapping;
+V2 plain UUID problem ref, no cross-DB FK; two-layer validator;
+`PROBLEM_VIEW` method security on every endpoint; constructor injection
+throughout); F12 sweep on the committed files = **6/6 CLEAN** (150/23/
+published 1; 1 primitive / 5 steps); both suites re-run (**111 unit +
+51/51 integration**, BUILD SUCCESS, fresh elapsed times); live probes
+confirmed every AC1–AC6 figure (categories 23 summing 150; problems 150;
+filters 9/38/94/18; two-sum hidden-leak 0; 401/400 negatives; 14-span
+traces carrying the client `correlation.id` end-to-end; ECS log lines +
+Prometheus counters incl. the 400 CLIENT_ERROR); hygiene greps clean;
+helm 10/10. Verdict + evidence:
+`docs/briefs/P3-learning-visualization.md` § Gate verdict. **Findings:**
+F13 registered (networknt literal pin — F10 class, dependency hygiene);
+F7/F8 re-confirmed by the Implementer and carried. Push + CI/Release
+follow after this verdict.
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **P3 gate** (Supervisor): independent re-verification incl. the standing
-   Migrations replay (F12) over learning V1–V4 + visualization V1–V2;
-   verdict in the brief; push + CI/Release check follow.
-2. **Phase 4** (Execution + Progress) after the gate.
+1. **Phase 4 (Execution + Progress):** Supervisor audit of the current
+   execution/progress state (F4a: `execution-worker` exits 0 — Phase 4
+   scope), the plan file's Phase 4 gate definition, then draft + issue the
+   P4 brief. Next free ADR number: **ADR-010**.
+2. Carried follow-ups F1–F3, F5, F7–F13 — all non-blocking (see below).
 
 **Environment at resume time:** Docker Desktop running; compose stack up and
 healthy with `--profile full --profile monitoring` (21 containers); learning
-+ visualization rebuilt from the P3 work commit and healthy (Flyway applied
-V4 / V2 on their live schemas); Vault seeded (dev-root-token); gateway
-:8080; Prometheus :9090 (learning :8083 + visualization :8084 targets up);
-Grafana :3000 (dev admin `admin`/`admin`, anonymous Viewer enabled);
-Loki :3100; Tempo :3200; MailHog :8025; identity host-internal. Minikube is
-NOT running (the cluster-free AC8 precedent holds).
++ visualization on the P3 images (Flyway applied V4/V2 on their live
+schemas); Vault seeded (dev-root-token); gateway :8080; Prometheus :9090
+(learning :8083 + visualization :8084 targets up); Grafana :3000 (dev admin
+`admin`/`admin`, anonymous Viewer enabled); Loki :3100; Tempo :3200;
+MailHog :8025; identity host-internal. Minikube is NOT running (the
+cluster-free AC8 precedent holds).
 
 ## Follow-ups (non-blocking, carried from phase gates)
 
@@ -263,3 +254,8 @@ From the Phase 2.5 gate (details + evidence in
   replayed the files against a fresh DB. Standing rule instituted the
   same day (Phase Gate Checklist "Migrations" bullet); closed at
   registration — carried here for visibility only.
+- **F13** — `com.networknt:json-schema-validator:1.5.6` literal pin in
+  `services/visualization/pom.xml` (P3, registered at the P3 gate): the
+  Boot BOM does not manage networknt; same dependency-hygiene class as
+  F10 (`bcprov-jdk18on`). Upgrade-hygiene follow-up; not flagged in the
+  P3 Reply — caught by the gate review.

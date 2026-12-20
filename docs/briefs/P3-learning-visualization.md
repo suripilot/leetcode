@@ -2,7 +2,7 @@
 
 - Phase: 3 — Learning + Visualization
 - Issued: 2026-12-20 by Supervisor
-- Status: **replied** (2026-12-20 — one pass per brief; evidence in § Reply; local commit, not pushed)
+- Status: **gate-PASS** (PASS-WITH-FINDINGS — verdict 2026-12-20, § Gate verdict below; F13 registered)
 
 Gate: the Phase 3 gate in
 `.kilo/plans/1797716570334-supervisor-implementer-workflow.md` — "catalog count
@@ -568,5 +568,82 @@ docker compose --profile full up -d --build learning visualization
   → leetcode150-learning-1 healthy, leetcode150-visualization-1 healthy
   → Flyway applied V4 (learning) / V2 (visualization) on the live DBs
 ```
+
+## Gate verdict (Supervisor, 2026-12-20)
+
+**PASS-WITH-FINDINGS** — Phase 3 accepted. No blocking findings; one new
+non-blocking finding (**F13**) registered in `docs/CHECKLIST.md`; F7/F8
+re-confirmed by the Implementer and carried.
+
+Every Reply claim was independently re-verified at the gate (commit
+`04d43a4`, tree clean, not pushed at verdict time):
+
+- **Scope:** 56 files, all under `services/learning/**`,
+  `services/visualization/**`, and docs — no gateway/common/other-service
+  changes. The only pom change is visualization's +6 (one dependency — the
+  source of F13). CHECKLIST diff: no phase box ticked, no verdict written
+  by the Implementer; tracker/resume/F7-F8 annotations only.
+- **Code review (targeted):** V4 migration — one INSERT, version 1
+  PUBLISHED, sections A–I mapped per D4, 3 visible + 2 hidden test cases,
+  4 knowledge checks, padded primitive UUID; prose verified ORIGINAL by
+  reading (no LeetCode statement text copied). V2 migration — `problem_id`
+  plain UUID (no cross-DB FK), `primitive_id` correct same-DB FK,
+  5-step walkthrough. `step-sequence-2020-12.json` — draft 2020-12,
+  envelope/step shape enforced, vocabulary delegated to the primitive spec.
+  `StepSchemaValidator` — two-layer, fail-fast at construction.
+  `@PreAuthorize("hasAuthority('PROBLEM_VIEW')")` on every new endpoint;
+  constructor injection throughout; `HiddenTestCaseStripper` correct
+  (`hidden == true` stripped, unflagged kept).
+- **F12 sweep (gate re-run):** fresh throwaway `postgres:17-alpine`,
+  committed files — learning V1–V4 + visualization V1–V2: **6/6 CLEAN**;
+  sanity counts 150 problems / 23 categories / 1 published content,
+  1 primitive / 5 walkthrough steps.
+- **AC7 (gate re-run):** `mvn test` exit 0, BUILD SUCCESS, **111 unit**
+  (sum of 11 module summaries — identical to the claim);
+  `mvn test "-DexcludedGroups=" "-Dgroups=integration"` exit 0,
+  BUILD SUCCESS, **51/51** (2+13+12+11+1+8+1+1+1+1) — elapsed times differ
+  from the Reply's paste, confirming a genuinely fresh pass.
+- **Live probes (gate, fresh correlation IDs):** categories 23 (problemCount
+  sum 150); problems `totalElements=150` at size=150 and default size=50 /
+  3 pages; filters hashmap=9, EASY=38, MEDIUM=94, HARD=18 (sum 150);
+  bad difficulty / bad slug → **400**; two-sum detail: position 44, EASY,
+  2 topics, content v1, paragraphs 4, hints 4, approaches 2, traceSteps 2,
+  testCases 3 with **hidden leak = 0**, 4 knowledge checks; primitives 1
+  (array-hashmap); summaries 1; steps 5
+  `scan:array → lookup:hashmap → record:hashmap → scan:array →
+  lookup:hashmap`; unauthenticated categories → **401**; Prometheus
+  targets `learning:8083` + `visualization:8084` up; actuator counters
+  serve the new URIs incl. `outcome="CLIENT_ERROR", status="400"` ×2 from
+  the gate's bad-input probes; **14-span traces** for both probes with the
+  client-sent `correlation.id` on all 7 learning / all 7 visualization
+  spans (gateway's own spans lack it — known F7); ECS log lines carry
+  correlationId/traceId/spanId and both traceIds resolve in Tempo.
+- **AC8:** hygiene greps clean at the gate (exit 1, `--untracked`);
+  `helm template` 10/10 charts render; CHECKLIST + RUNBOOK + this Reply
+  all inside `04d43a4`.
+- **In-spirit notes 1–2: accepted as in-spirit.** The two request-scoped
+  INFO lines follow the P2.5 identity precedent (AC6's log leg requires a
+  request-scoped line); the `ConstraintViolationException` → 400 handler is
+  required by the brief's Bean Validation requirement, and the gate's live
+  400 probes confirm the behavior.
+
+Standing gate items: Code ✓ · Tests ✓ (111 unit + 51 integration, real
+Testcontainers coverage for both services) · Observability ✓ (AC6 live) ·
+Delivery ✓ (compose healthy; docs same-commit; push + CI follow at this
+verdict) · Migrations ✓ (F12 replay, gate re-run on committed files).
+
+**Findings (non-blocking, carried):**
+- **F13 (new, registered in CHECKLIST):** `com.networknt:json-schema-
+  validator:1.5.6` literal pin in `services/visualization/pom.xml` — Boot
+  BOM does not manage networknt; same dependency-hygiene class as F10
+  (`bcprov-jdk18on`). Not flagged in the Reply; registered here for
+  visibility/upgrade hygiene.
+- **F7 / F8 (carried since P2.5):** re-confirmed live by the Implementer
+  and annotated in CHECKLIST — gateway spans lack `correlation.id`;
+  gateway `CorrelationIdFilter` logs `UnsupportedOperationException` on
+  committed responses. Both remain follow-up candidates (gateway out of
+  P3 scope).
+
+Phase 4 (Execution + Progress) is unblocked by this verdict.
 
 
