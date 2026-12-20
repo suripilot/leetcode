@@ -2,12 +2,76 @@
 
 - Phase: 4 slice A (of 2) — Execution + Progress
 - Issued: 2026-12-20 by Supervisor (revision 1 split of P4)
-- Status: issued
+- Status: issued — **revision 2 recovery in progress** (two Implementer
+  sessions died on the harness context ceiling; the slice's code is
+  complete as uncommitted WIP, verification is pending — see §
+  Supervisor revision 2)
 - Read together with: `docs/briefs/P4-execution-progress.md` (the
   shared registry: verified current state, binding decisions D1–D8,
   requirements — read it end to end first) and
   `.kilo/agent/implementer.md`. Decisions D1–D6 bind this slice; D7 is
   P4b's; D8 is shared.
+
+## Supervisor revision 2 (2026-12-20) — context-limit recovery, remainder split
+
+The revision-1 P4a session ALSO died on the harness context ceiling
+(123.3k + 8k > 131k) — but far later: it completed the bulk of the
+slice's CODE before dying during verification. Current tree state
+(uncommitted, yours to inherit — audit per § Inherited state review
+items):
+
+- `services/execution`: API + `internal/` domain/client + full
+  `internal/worker/` package (SubmissionWorker, SandboxRunner,
+  VerdictMapper, ExecutionProperties, WorkerConfiguration, ...) +
+  migrations V1–V2 + tests (`SubmissionApiIntegrationTest` covering
+  verdicts/containment/negatives/pagination end-to-end,
+  `SubmissionEventsKafkaIntegrationTest` for the outbox→Kafka leg,
+  `LearningJudgingClientContractTest`, `SandboxHostConfigTest` for
+  hardening flags, `VerdictMapperTest`, `FakeLearningJudgingServer`,
+  `TestJwksServer`) + pom/yml changes.
+- `services/learning`: internal judging endpoint (`InternalJudgingController`,
+  `JudgingService`, `ServiceTokenFilter`, DTOs, exception) + tests
+  (`JudgingEndpointIntegrationTest`, `JudgingServiceTest`) +
+  `LearningExceptionHandler` change.
+- `sandbox-image/`: Dockerfile + TestHarness.java; the image
+  `leetcode150/execution-sandbox:latest` EXISTS locally (437MB) —
+  rebuild it from the current Dockerfile before integration tests.
+- config-repo (execution.yaml, learning.yaml), compose (worker socket
+  mount), init-databases.sql, init-secrets.sh — all modified.
+- NOT done: any verification evidence, RUNBOOK, CHECKLIST row update,
+  Reply, commit. `ldb_execution` does NOT exist on the dev volume;
+  the running stack is the PRE-P4 image.
+- Coverage gap (verify first): AC2's four LIVE containment tests
+  (network egress attempt, memory bomb OOM, file-write denial, bounded
+  fork bomb — against the real daemon via the production runner,
+  asserting container removal + host health) appear ABSENT — only
+  flag-level assertions exist (`SandboxHostConfigTest`). Add a
+  dedicated integration test class if your audit confirms.
+
+**Division of labour (revision 2):**
+
+- THIS session (finish & verify): audit + fix; unit suite green; AC2
+  containment tests (if missing); integration suite green; F12 replay
+  (execution V1–V2); sandbox image rebuild; helm render; hygiene
+  greps; RUNBOOK; CHECKLIST P4a row → replied; Reply; local commit.
+- The SUPERVISOR GATE (after your Reply): stack rebuild,
+  `ldb_execution` creation + Vault re-seed, live probes (verdicts via
+  the API, hidden-leak grep, negatives, `execution-worker` Running /
+  F4a, preflight fail-fast), independent suite re-runs, verdict, push.
+  Do NOT rebuild the compose stack, run live probes, create
+  `ldb_execution`, or re-seed Vault — verification commands #5–#7 are
+  GATE-EXECUTED.
+
+**MANDATORY evidence protocol (the context ceiling is the binding
+constraint — both prior sessions died on it):** redirect EVERY heavy
+command's output to a file under `C:\Users\Home\AppData\Local\Temp\opencode\p4a\`
+(PowerShell `*>` redirection), e.g.
+`mvn.cmd -B -ntp test *> unit.log`; inspect with `Select-String` /
+`Get-Content -Tail`; paste into the Reply the command, the summary
+lines (test totals, BUILD result), any failure excerpts verbatim, and
+the log path. NEVER cat a full log into context; never paste more than
+~40 lines of any single command's output. Logs stay on disk — the gate
+re-runs everything independently.
 
 ## Precondition — SATISFIED
 
@@ -101,12 +165,13 @@ manifests, frontend, CI workflows).
 
 ## Definition of done (this slice)
 
-All ACs below with evidence pasted raw into the Reply; `mvn.cmd -B -ntp
-test` and the integration suite green (new totals stated); F12 replay
-clean; sandbox image built; stack rebuilt healthy with
-`execution-worker` **Running**; live probes executed; RUNBOOK +
-CHECKLIST updated in the same commit; Reply appended; local commit
-made; **no push**; no phase box ticked; no gate verdict written.
+Revision-2 scope (this session): inherited-WIP audit findings in the
+Reply; unit + integration suites green (new totals stated); AC2
+containment tests added if missing; F12 replay clean; sandbox image
+rebuilt; helm 10/10; hygiene greps clean; RUNBOOK + CHECKLIST updated
+in the same commit; Reply appended; local commit made; **no push**; no
+phase box ticked; no gate verdict written. Live probes, the stack
+rebuild, and the DB/Vault steps are GATE-executed (revision 2).
 
 ## Acceptance criteria (this slice)
 
@@ -142,14 +207,12 @@ From the umbrella's AC set — full text in
   green (baseline was 111 unit + 51 integration — state the new
   totals); F12 replay of **execution V1–V2** (the two files this slice
   owns) against throwaway `postgres:17-alpine`, `ON_ERROR_STOP=1`,
-  CLEAN + sanity count; hygiene greps clean; helm 10/10; compose stack
-  healthy with `execution-worker` **Running** (paste `docker compose ps`
-  + worker log lines — F4a closed) and the preflight fail-fast
-  demonstrated once (throwaway run pointed at a nonexistent sandbox
-  image tag → loud non-zero exit → restore); RUNBOOK covers the D8
-  items relevant to this slice (sandbox build, `ldb_execution`
-  creation, Vault re-seed, worker profile, user-code contract, probes);
-  **no push**.
+  CLEAN + sanity count; hygiene greps clean; helm 10/10; RUNBOOK
+  covers the D8 items relevant to this slice (sandbox build,
+  `ldb_execution` creation, Vault re-seed, worker profile, user-code
+  contract, probes); **no push**. The `execution-worker` Running
+  proof (F4a closed) and the preflight fail-fast demonstration are
+  GATE-executed per revision 2.
 
 (AC5/AC7 are P4b's — do not implement progress features. The umbrella's
 AC8 full-suite requirement is satisfied per-slice by running the full
@@ -214,11 +277,12 @@ git grep -n "TODO\|FIXME\|XXX" -- services/execution services/learning sandbox-i
 git grep -n "password\s*=\s*\"" -- services/execution services/learning
 ```
 
-**Output economy:** paste complete, faithful command output; you MAY
-collapse repetitive Maven download/progress lines, but never alter
-results, totals, stack traces, or failures. Context discipline is a
-deliverable of this phase — keep reads targeted (the registry already
-summarized the audit facts).
+**Output economy:** governed by the § Supervisor revision 2 MANDATORY
+evidence protocol (file redirection + summaries, ~40-line paste cap per
+command) — read it before running any verification command. Context
+discipline is a deliverable: keep reads targeted (the registry already
+summarized the audit facts; do not re-read precedents unless the audit
+requires it).
 
 ## Reply
 

@@ -103,7 +103,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
 | P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
 | P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). Phase verdict to be recorded here after P4b's gate | `docs/briefs/P4-execution-progress.md` (shared registry) |
-| P4a | 4a — Execution core (API/worker/sandbox/judging content) | **in-progress** 2026-12-20 — slice brief issued; inherits the dead session's uncommitted WIP (inventory + review items in the brief); fresh Implementer session starting | `docs/briefs/P4a-execution-core.md` |
+| P4a | 4a — Execution core (API/worker/sandbox/judging content) | **in-progress (revision 2)** 2026-12-20 — second Implementer session died on the context ceiling after completing the slice's code (uncommitted WIP; sandbox image built locally; no Reply/commit; AC2 live-containment tests missing); finish-and-verify session running; then Supervisor gate (stack + live probes + verdict) | `docs/briefs/P4a-execution-core.md` |
 | P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **issued** 2026-12-20 — queued behind the P4a gate verdict | `docs/briefs/P4b-progress.md` |
 
 ## Phase status
@@ -161,11 +161,13 @@ exception; worker model, sandbox hardening, verdict contract, and
 hidden-test containment in ADR-010 § Decision + brief decisions D1–D8).
 Next free ADR number: **ADR-011**.
 
-**Action for the next session:** the P4a Implementer session is starting
-on `docs/briefs/P4a-execution-core.md` (slice A; it also reads the
-umbrella registry `docs/briefs/P4-execution-progress.md` and ADR-010).
-On its Reply: run the P4a interim gate (independent re-verification +
-verdict in the P4a brief § Gate verdict), then start the P4b session on
+**Action for the next session:** the P4a revision-2 finish-and-verify
+session is running on `docs/briefs/P4a-execution-core.md` (slice A; it
+also reads the umbrella registry + ADR-010; heavy command output is
+file-redirected per the brief's mandatory evidence protocol). On its
+Reply: run the P4a interim gate — stack rebuild, `ldb_execution` +
+Vault re-seed, live probes, independent suite re-runs, verdict in the
+P4a brief § Gate verdict, push — then start the P4b session on
 `docs/briefs/P4b-progress.md`. The Implementer replies in the brief,
 updates CHECKLIST + RUNBOOK in its commit, ticks no phase box, writes
 no gate verdict, and does NOT push (Supervisor pushes at the gate).
@@ -178,7 +180,14 @@ first Implementer session died on the harness context ceiling (124.6k +
 8k > 131k) after `e6fc54a` (tracker row, local only) + uncommitted
 execution-API WIP; P4 split into P4a/P4b slice briefs (umbrella =
 shared registry, decisions D1–D8 unchanged); P4a inherits the WIP
-(inventory + review items in the P4a brief).
+(inventory + review items in the P4a brief). **Revision 2 (same day):**
+the P4a session also died on the context ceiling (123.3k + 8k > 131k) —
+far later, after completing the slice's code (uncommitted: execution
+API + worker + tests, learning judging endpoint + tests, sandbox image
+built locally, deploy/config changes; no Reply, no commit; AC2
+live-containment tests missing). Remainder split: finish-and-verify
+Implementer session, then Supervisor gate executes stack rebuild +
+live probes + independent re-runs + verdict (P4a brief § revision 2).
 
 **What is NOT done (next run picks these up, in order):**
 

@@ -626,3 +626,13 @@ in its own brief (§ Gate verdict); the **Phase 4 acceptance verdict is
 recorded in this file** after P4b's gate. D8's CHECKLIST instruction is
 superseded: slice rows P4a/P4b carry the lifecycle; the P4 row records
 the phase verdict at the end.
+
+**Revision 2 (same day):** the P4a session also died on the context
+ceiling (123.3k + 8k > 131k) — far later, after completing the slice's
+code (uncommitted: execution API + worker + tests, learning judging
+endpoint + tests, sandbox image built locally, deploy/config changes;
+no Reply, no commit; AC2 live-containment tests missing). Remainder
+split: a finish-and-verify Implementer session (unit/integration/F12/
+AC2 tests/docs/commit, file-redirected evidence protocol), then the
+Supervisor gate executes the stack rebuild + live probes + independent
+re-runs + verdict. See the P4a brief § Supervisor revision 2.
