@@ -2,7 +2,7 @@
 
 - Phase: 2 — Identity & RBAC
 - Issued: 2026-12-20 by Supervisor
-- Status: replied
+- Status: gate-PASS
 
 Gate: the Supervisor verifies this phase per the Phase 2 gate in
 `.kilo/plans/1797716570334-supervisor-implementer-workflow.md` ("auth E2E
@@ -392,3 +392,88 @@ $ helm template user-rbac deploy/helm/user-rbac    -> exit 0 (env: IDENTITY_JWKS
 - Test shadow configs intentionally use issuer `https://identity.test` and a
   7d refresh TTL; the product config-repo values (`leetcode150-identity`, 30d)
   are what the live stack uses. Not a mismatch.
+
+## Gate verdict (Supervisor, 2026-12-20)
+
+**PASS-WITH-FINDINGS** — every Phase Gate Checklist item and the Phase 2 gate
+("auth E2E happy path + lockout + rotation as tests; negative security tests;
+secrets from Vault only") is met. Independently re-verified (never trusted the
+Reply): code read/grep, both Maven suites re-run, Helm renders, secret scans,
+and live E2E probes against the running compose `full` stack.
+
+### Evidence (independent re-run)
+
+- **Code — constructor injection:** production code clean; single `@Autowired`
+  is test-only (`services/user-rbac/src/test/java/com/leetcode150/rbac/RbacIntegrationTest.java:110`) → Finding F1.
+- **Code — no TODOs/stubs:** `git grep -niE "TODO|FIXME|placeholder" -- services common config-repo deploy` → no matches (exit 1).
+- **Code — correlation ID inbound + outbound:** gateway generates/echoes and
+  mutates request + response headers
+  (`services/gateway/.../config/CorrelationIdFilter.java:19-27`); service-side
+  filter puts it in MDC + response header
+  (`common/common-web/.../CorrelationIdFilter.java:19-28`); outbound interceptor
+  attaches it from MDC (`CorrelationIdClientHttpRequestInterceptor.java:16-19`);
+  identity → user-rbac RestClient adds it (`UserRoleClient.java:38`).
+- **Code — no plaintext secrets:** `git grep -nE "BEGIN (RSA |EC )?PRIVATE KEY"` → no
+  matches (exit 1). `(password|secret|token)` scan (523 hits) reviewed: property/key
+  names, JPA columns, `secretKeyRef`s, Vault path constants, test fixtures only;
+  dev seed defaults in `deploy/vault/init-secrets.sh` follow the brief-sanctioned
+  `dev-root-token` precedent (D3/D8) → Finding F3. No bootstrap-admin keys in any
+  Helm values.
+- **Code — no cross-DB FKs:** all `REFERENCES` in the migrations are intra-schema
+  (`identity.users` in the identity DB; `rbac.roles`/`rbac.permissions` in the rbac
+  DB); `user_roles.user_id` is a plain remote UUID (V1__rbac_baseline.sql:31).
+- **Tests — unit:** `mvn -B -ntp test` → `BUILD SUCCESS`, 74 tests
+  (common-security 2, common-web 5, gateway 1, identity 54, user-rbac 12), 14.6 s.
+- **Tests — integration:** `mvn -B -ntp test "-DexcludedGroups=" "-Dgroups=integration"`
+  → `BUILD SUCCESS`, 23 tests (IdentityIntegrationTest 11, RbacIntegrationTest 12),
+  30.2 s, Docker Desktop.
+- **Tests — phase-specific:** rotation + reuse detection, lockout, verification
+  gate, fail-closed 503, RS256-through-JWKS all present as tests
+  (`IdentityIntegrationTest.java:336,381,398,413`); security negatives on both
+  sides (`ServiceTokenFilterTest`, admin 401/403 integration tests); contract
+  coverage on both sides of `/internal/v1/**` (`UserRoleClientTest`, fake rbac
+  server in `IdentityIntegrationTest`). Lockout recovery attribution → Finding F2.
+- **Secrets from Vault only:** live identity log
+  `JWT signing key generated and stored in Vault; using the value Vault holds
+  (kid=f57e29c83ed64b59a67f8f496a24d969)`; JWKS `kid` matches; key material
+  exists only at Vault `secret/identity-jwt` (ADR-007).
+- **Live E2E (compose `full` stack, 15 containers up/healthy):** fresh register
+  `gate-audit-001@example.com` → 201; login pre-verification → 403
+  `{"detail":"Email address is not verified"}`; MailHog token → verify → login 200
+  (roles=FREE_USER, `expiresInSeconds=900`, JWT header
+  `{"kid":"f57e29c8...","typ":"JWT","alg":"RS256"}`); gateway negatives →
+  no token 401, tampered 401, FREE_USER on ROLE_MANAGE route 403; JWKS in-network
+  → 200 RSA public JWK only; lockout re-proven (5 bad → locked, correct password
+  → 423 `{"detail":"Account is temporarily locked"}`).
+- **Delivery:** `helm template identity deploy/helm/identity` and
+  `helm template user-rbac deploy/helm/user-rbac` → exit 0 with the required env
+  (USER_RBAC_URI, SMTP_HOST, IDENTITY_JWKS_URI / IDENTITY_JWKS_URI); CHECKLIST +
+  RUNBOOK updated in the same commit as the work (5e3632a); deviation ADR'd
+  (ADR-007).
+
+### Findings (non-blocking; carried to later phases)
+
+- **F1 (test hygiene):** `@Autowired` field injection in
+  `RbacIntegrationTest.java:110-111` — test-only, but contradicts the CHECKLIST
+  line "no `@Autowired` anywhere". Fix in a later brief or amend the checklist
+  wording to "production code".
+- **F2 (reply inaccuracy):** the Reply attributes lockout recovery to "the
+  integration suite (shortened config)"; recovery is actually covered by the unit
+  test `AuthServiceTest.loginUnlocksExpiredLockAndSucceeds`
+  (`AuthServiceTest.java:247`, expired-lock timestamp). Coverage exists; the
+  attribution is wrong. No integration-level recovery test.
+- **F3 (dev-only secret defaults):** literal dev defaults in the repo
+  (`Dev-Bootstrap-Admin-2026!` at `deploy/vault/init-secrets.sh:26`, documented in
+  RUNBOOK; `postgres` in `deploy/.env.example`) — sanctioned by brief D3/D8
+  precedent. Phase 8 must rotate/remove these for production.
+- **F4 (carry-overs, confirmed):** (a) `execution-worker` container exits 0
+  immediately until the Phase 4 worker loop; (b) `learning`, `visualization`,
+  `notification`, `progress`, `analytics` poms declare `flyway-core` +
+  `flyway-database-postgresql` but **not** `spring-boot-flyway` (Boot 4 split
+  autoconfiguration) — identity/user-rbac have it; the other five will not run
+  migrations until fixed. Small follow-up brief needed before Phase 3.
+- **F5 (standing gap):** gateway routing still has no contract tests (CHECKLIST
+  "Contract tests for gateway routing" remains unchecked; pre-existing since
+  Phase 1).
+- **F6 (informational):** commit 5e3632a is local-only (push withheld per
+  instruction) — CI cannot have run for it yet; verify CI green on push.

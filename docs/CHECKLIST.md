@@ -85,7 +85,7 @@ appended to the same file under `## Reply`. Lifecycle:
 
 | Brief | Phase | Status | File |
 |-------|-------|--------|------|
-| P2 | 2 — Identity & RBAC | replied 2026-12-20 | `docs/briefs/P2-identity-rbac.md` |
+| P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
 
 ## Phase status
 
@@ -100,7 +100,9 @@ Phase order, gates, and sequencing dependencies:
       email verify/lockout (identity); roles/permissions/assignment/audit
       (user-rbac); gateway switches from blanket-401 to real JWT validation
       (RS256 via cached JWKS, claim → authorities in common-security);
-      JWT key pair under `secret/identity-jwt` per ADR-007
+      JWT key pair under `secret/identity-jwt` per ADR-007.
+      **Gate 2026-12-20: PASS-WITH-FINDINGS** (verdict + findings F1–F6 in
+      `docs/briefs/P2-identity-rbac.md` § Gate verdict)
 - [ ] Phase 2.5 — Observability: OTel tracing/metrics in common libs
       (all services inherit); traceparent through Kafka; monitoring stack
       (OTel collector, Prometheus, Grafana, Loki, Tempo) in compose + k8s
@@ -122,3 +124,27 @@ Phase order, gates, and sequencing dependencies:
       verification, k6 load tests, Trivy + dependency scanning, SLO
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
+
+## Follow-ups (non-blocking, carried from phase gates)
+
+From the Phase 2 gate (details + evidence in `docs/briefs/P2-identity-rbac.md`
+§ Gate verdict):
+
+- **F1** — test-only `@Autowired` field injection
+  (`RbacIntegrationTest.java:110`); fix or amend the "no `@Autowired` anywhere"
+  wording to "production code".
+- **F2** — lockout-recovery coverage lives in the unit suite
+  (`AuthServiceTest.java:247`), not the integration suite as the P2 Reply
+  claimed; no integration-level recovery test.
+- **F3** — dev-only literal secret defaults in repo (`init-secrets.sh`
+  bootstrap-admin password, `.env.example` postgres); Phase 8 must rotate/remove
+  for production.
+- **F4a** — `execution-worker` container exits 0 immediately; revisit with the
+  Phase 4 worker loop.
+- **F4b** — `learning`, `visualization`, `notification`, `progress`,
+  `analytics` poms declare `flyway-core` without `spring-boot-flyway` (Boot 4
+  split autoconfiguration): Flyway will never run for them. Small follow-up
+  brief required **before Phase 3** (learning needs its migrations).
+- **F5** — gateway routing still has no contract tests (standing since Phase 1).
+- **F6** — commit `5e3632a` is local-only (push withheld); verify CI green on
+  push.
