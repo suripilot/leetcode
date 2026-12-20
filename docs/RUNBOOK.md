@@ -246,7 +246,10 @@ sandboxes, ADR-010 §2–3). **F4a closure note:** before this slice
 `execution-worker` exited 0 immediately (no worker code existed); it now
 stays `Running` — `docker compose -f deploy/docker-compose.yml ps` must
 show it Running, and its preflight fails LOUDLY (non-zero exit) when the
-sandbox image is missing.
+sandbox image is missing. Both execution containers require
+`LEARNING_URI=http://learning:8083` in deployments (compose and helm); the
+`application.yml` default `http://localhost:8083` is only for local runs
+and yields 422 on submissions inside containers.
 
 ### One-time setup on an existing dev volume
 

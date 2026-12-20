@@ -23,8 +23,11 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
         }
         String finalCorrelationId = correlationId;
         ServerHttpRequest mutated = exchange.getRequest().mutate().header(HEADER, finalCorrelationId).build();
-        return chain.filter(exchange.mutate().request(mutated).build())
-                .then(Mono.fromRunnable(() -> exchange.getResponse().getHeaders().set(HEADER, finalCorrelationId)));
+        exchange.getResponse().beforeCommit(() -> {
+            exchange.getResponse().getHeaders().set(HEADER, finalCorrelationId);
+            return Mono.empty();
+        });
+        return chain.filter(exchange.mutate().request(mutated).build());
     }
 
     @Override

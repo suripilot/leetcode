@@ -850,3 +850,49 @@ the evidence; update the CHECKLIST P4a row suffix to
 HEAD (**do NOT push**); tree clean. Final message: commit hash, files
 changed, smoke evidence (statuses + curl exit codes + gateway error
 count), anything unexpected.
+
+### Reply — Implementer (revision 5)
+
+**Changed:**
+- `deploy/docker-compose.yml` — `LEARNING_URI: http://learning:8083` added
+  to the environment of BOTH `execution` and `execution-worker` (not
+  `x-app-env`).
+- `deploy/helm/execution/values.yaml` — `LEARNING_URI: http://learning:8083`
+  added under `app.env`.
+- `services/gateway/src/main/java/com/leetcode150/gateway/config/CorrelationIdFilter.java`
+  — response `X-Correlation-Id` is now set in
+  `exchange.getResponse().beforeCommit(...)` instead of the post-commit
+  `.then(Mono.fromRunnable(...))`; request mutation and order unchanged.
+- `services/gateway/src/test/java/com/leetcode150/gateway/config/CorrelationIdFilterTest.java`
+  (new, focused) — asserts request header propagation and response header
+  set before commit with no error; targeted run after Maven free:
+  `Tests run: 1, Failures: 0, Errors: 0, Skipped: 0` — BUILD SUCCESS.
+- `docs/RUNBOOK.md` — one-line Phase 4 note that both execution containers
+  require `LEARNING_URI=http://learning:8083` in deployments.
+
+**Verification:**
+- `docker compose -f deploy/docker-compose.yml --profile full up -d --build execution execution-worker gateway`
+  exit 0 (execution, execution-worker, gateway recreated).
+- `docker inspect` env: `execution` and `execution-worker` both show
+  `LEARNING_URI=http://learning:8083`.
+- State: `execution | running | Up 34s (healthy)`,
+  `execution-worker | running | Up 23s`, `gateway | running | Up 34s (healthy)`.
+  Worker log (`worker-r5.log`): `Worker preflight OK: Docker daemon
+  reachable, sandbox image leetcode150/execution-sandbox:latest present`;
+  `Execution worker started (poll-interval=PT1S, batch-size=4,
+  sandbox-image=leetcode150/execution-sandbox:latest)`; 0
+  stopped/ERROR lines.
+- Smoke via gateway (`curl.exe`, temp JSON files):
+  - `POST /api/v1/auth/login` → **200**, curl exit **0**.
+  - `POST /api/v1/submissions` (correct Java Two Sum) → **202**,
+    curl exit **0** (`{"submissionId":"fadee29e-b0a9-4905-8972-8586300b2191","status":"QUEUED"}`).
+  - `GET /api/v1/submissions/{id}` → **200**, curl exit **0**,
+    `status=COMPLETED`, `verdict=ACCEPTED`.
+  - `GET /api/v1/submissions/{unknownId}` → **404**, curl exit **0**
+    (`{"detail":"Submission not found: ...","status":404,"title":"Not Found"}`).
+  - Gateway log (`gateway-r5.log`, since recreate):
+    **0** lines matching `UnsupportedOperationException` /
+    `Error finishing response` / `ReadOnlyHttpHeaders`.
+
+F17 + F18 resolved; ready for gate re-run (five-verdict set, hidden-leak
+grep, fail-fast demo, verdict).
