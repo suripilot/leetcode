@@ -103,7 +103,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
 | P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
 | P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). Phase verdict to be recorded here after P4b's gate | `docs/briefs/P4-execution-progress.md` (shared registry) |
-| P4a | 4a - Execution core (API/worker/sandbox/judging content) | **revision 5 fix landed — gate re-run pending** (F17 + F18 fixed: LEARNING_URI on execution containers/helm, gateway beforeCommit header) 2026-12-20 - rev 3 fixed F14 (socket group_add; preflight OK); rev 4 fixed F16 (poll thread non-daemon; worker Running); gate re-verified unit 154 green (`unit-rerun.log`), full-reactor integration 79 green (`integration.log`), F12 replay clean, helm 9/9, hygiene/scope clean; live probes exposed **F17** (execution/worker lack `LEARNING_URI` → localhost:8083 refused → 422 fail-closed) and **F18** (gateway `CorrelationIdFilter` sets response header post-commit → `ReadOnlyHttpHeaders` UOE, curl exit 18); revision 5 brief at the end; findings F14/F15/F16/F17/F18 | `docs/briefs/P4a-execution-core.md` |
+| P4a | 4a - Execution core (API/worker/sandbox/judging content) | **gate PASS-WITH-FINDINGS (2026-12-20)** - gate final verdict on `15d8442`: unit **155** green (`unit-final.log`), full-reactor integration **79** green (`integration-final.log`), F12 replay V1–V2 clean, helm 9/9, hygiene/scope clean; F14/F16 fixed rev 3/4 (worker Running), F17/F18 fixed rev 5 (LEARNING_URI + gateway beforeCommit; gateway errors 0); fail-fast demo bad image → exit 1 explicit preflight cause, restored Running; live probes five verdicts ACCEPTED/WA/CE/TLE/RE (curlExit 0), hidden-leak 0 + fixed message, RUN mode 3 visible/0 leak, 401/404/400/400/422, pagination envelope, gateway internal 401/404 + direct 401/200; outbox 8 PUBLISHED + 8 Kafka `submission.completed` events incl. gate correlationIds + `traceparent`; F4a closed; non-blocking follow-ups F15, F9 note, preflight message polish | `docs/briefs/P4a-execution-core.md` |
 | P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **issued** 2026-12-20 — queued behind the P4a gate verdict | `docs/briefs/P4b-progress.md` |
 
 ## Phase status
@@ -152,7 +152,22 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20 — P4a parked, gate pending; P4b queued)
+## Current resume point (2026-12-20 - P4a gate PASS-WITH-FINDINGS; P4b next)
+
+**UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
+**PASS-WITH-FINDINGS** on `15d8442` (verdict in
+`docs/briefs/P4a-execution-core.md` section Gate verdict - P4a final).
+Revisions 3-5 fixed F14 (socket group_add), F16 (non-daemon poll thread),
+F17 (`LEARNING_URI` wiring), F8/F18 (gateway `beforeCommit` correlation
+header); gate re-ran full-reactor unit **155** green + integration **79**
+green, F12 replay clean, helm 9/9, hygiene/scope clean, fail-fast demo exit
+1 on absent image, five-verdict live probes + hidden-leak 0 + RUN mode +
+negatives/pagination + gateway/internal containment + outbox 8 PUBLISHED /
+8 Kafka `submission.completed` events with `traceparent`. **Next action:**
+launch the P4b Implementer session on `docs/briefs/P4b-progress.md`
+(facts: 155 unit total, execution/gateway patterns; stack is up, 21
+containers, worker Running, `ldb_execution` present, Vault seeded).
+
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
 audit complete; **ADR-010 accepted at issuance** (execution gets
@@ -243,6 +258,10 @@ From the Phase 2 gate (details + evidence in `docs/briefs/P2-identity-rbac.md`
   for production.
 - **F4a** — `execution-worker` container exits 0 immediately; revisit with the
   Phase 4 worker loop.
+  **Resolved 2026-12-20 (P4a gate, `15d8442`):** root causes F14 (socket
+  permission) + F16 (daemon poll thread) fixed in revisions 3-4; worker
+  container stays Running (preflight OK + poll loop); fail-fast demo
+  verified (bad sandbox image -> exit 1 explicit cause). **Closed.**
 - **F4b** — `learning`, `visualization`, `notification`, `progress`,
   `analytics` poms declare `flyway-core` without `spring-boot-flyway` (Boot 4
   split autoconfiguration): Flyway will never run for them. Small follow-up
@@ -283,8 +302,16 @@ From the Phase 2.5 gate (details + evidence in
   committed 200 responses too (ERROR-level noise + connection churn;
   responses deliver correctly). Still a follow-up candidate; gateway is out
   of P3 scope.
+  **Resolved 2026-12-20 (P4a revision 5, `15d8442`; tracked as F18 in
+  the P4a gate re-run #2):** response header now set in `beforeCommit`;
+  `CorrelationIdFilterTest` added; live probes show 0 `UnsupportedOperationException`
+  / 0 `Error finishing response` / curl exit 0 on 4xx responses. **Closed.**
 - **F9** — identity→user-rbac trace discontinuity: the outbound RestClient
   is not instrumented, so the hop starts its own trace.
+  **P4a update (2026-12-20):** same static-builder pattern in
+  execution->learning `LearningJudgingClient` (no `ObservationRegistry`);
+  the trace restarts at the hop, `X-Correlation-Id` preserved; common-lib
+  fix remains open with F9.
 - **F10** — `bcprov-jdk18on:1.82` literal pin in `services/identity/pom.xml`
   (Boot BOM does not manage bouncycastle; pre-existing since Phase 2).
   Dependency-hygiene follow-up.
@@ -300,3 +327,17 @@ From the Phase 2.5 gate (details + evidence in
   Boot BOM does not manage networknt; same dependency-hygiene class as
   F10 (`bcprov-jdk18on`). Upgrade-hygiene follow-up; not flagged in the
   P3 Reply — caught by the gate review.
+- **F14** - (P4a, fixed rev 3 `66f7416`) worker image user 1001:1001 vs
+  root:root 0660 Docker socket -> preflight BindException; fixed with compose
+  `group_add: ["${DOCKER_GID:-0}"]` + RUNBOOK note. Verified preflight OK. **Closed.**
+- **F15** - (P4a, non-blocking, **open**) `docker-java` `3.7.1` literal pin
+  in `services/execution/pom.xml`; dependency-hygiene class F10/F13. Follow-up.
+- **F16** - (P4a, fixed rev 4 `bfbf6f1`) daemon poll thread made the non-web
+  worker exit 0 immediately; removed `setDaemon(true)` +
+  `SubmissionWorkerLifecycleTest`. Verified worker Running. **Closed.**
+- **F17** - (P4a, fixed rev 5 `15d8442`) `LEARNING_URI` missing on
+  `execution` + `execution-worker` compose/helm -> localhost:8083 refused
+  -> 422 fail-closed; added env wiring (compose + helm). Verified five
+  verdicts live. **Closed.**
+- **F18** - duplicate of F8 (gateway `CorrelationIdFilter` post-commit header);
+  fixed at P4a rev 5; closed with F8.

@@ -896,3 +896,42 @@ count), anything unexpected.
 
 F17 + F18 resolved; ready for gate re-run (five-verdict set, hidden-leak
 grep, fail-fast demo, verdict).
+
+## Gate verdict — P4a final (2026-12-20, Supervisor) — **PASS-WITH-FINDINGS**
+
+Independent final verification against `15d8442` (logs under
+`C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\`):
+
+| Check | Evidence |
+|---|---|
+| Revision fixes | F14 socket (`GroupAdd=[0]`, preflight OK); F16 non-daemon (`worker Running`, lifecycle test); F17 `LEARNING_URI=http://learning:8083` in both containers + helm; F18 gateway `beforeCommit` + `CorrelationIdFilterTest` |
+| Unit suite (full reactor) | BUILD SUCCESS, `MVN_EXIT=0`, **155 tests, 0 failures/errors/skipped** (`unit-final.log`) |
+| Integration suite (full reactor) | BUILD SUCCESS, `MVN_EXIT=0`, 16 reactor modules SUCCESS, **79 tests, 0 failures** (`integration-final.log`) |
+| F12 replay | migrations unchanged since clean replay of V1–V2 on fresh schema (`ON_ERROR_STOP=1`, 2 tables + indexes, sanity 0) |
+| Helm | 9/9 app charts render exit 0 (incl. changed `execution/values.yaml`; library chart) |
+| Hygiene / scope | TODO/FIXME/XXX = 0; no `common/**`, no `services/progress/**`; diff = execution + gateway F18 + compose/helm/RUNBOOK/docs |
+| Worker liveness | `execution-worker` running (preflight OK, started, no stopped/ERROR) |
+| Fail-fast demo | Vault patched to `absent-gate-tag` → worker exited **1** with `Worker preflight failed: sandbox image ... is absent — build it first` ← `NotFoundException 404`; restored → Running |
+| Live probes (`probes-final.log`) | login 200; five verdicts all match with `curlExit=0`: ACCEPTED 1482ms, WRONG_ANSWER 1375ms, COMPILE_ERROR 827ms, TIME_LIMIT_EXCEEDED 5906ms, RUNTIME_ERROR 1374ms; hidden-leak count **0** + fixed message `One or more hidden test cases failed`; RUN mode COMPLETED/ACCEPTED, 3 visible, leak 0; 401 no token; 404 unknown id; 400 bad language; 400 blank code; 422 unknown problem; pagination page=0 size=2 totalElements=8 totalPages=4; gateway internal 401 no token / 404 with token; direct learning 401/200 |
+| Outbox / Kafka | gate rows persist mode/status/verdict/correlation_id/visible_results; 8 outbox rows PUBLISHED; 8 `submission.completed` events on `submission-events` incl. `p4a-gate-corr-hidden` + `-run`; live record carries `traceparent` header |
+| Gateway logs | after rev 5 + probes: 0 `UnsupportedOperationException`, 0 `ReadOnlyHttpHeaders`, 0 `Error finishing response` |
+
+**AC closure:** AC1 (five verdict classes), AC2 (containment suite 4/4 in
+integration), AC3 (hidden containment live + programmatic tests), AC4
+(persistence + outbox payload/correlation + Kafka `traceparent`; integration
+Kafka 2/2), AC6 (API semantics/security negatives live + 17 integration), AC8
+partial (155 unit + 79 integration green, F12 replay, helm 9/9, hygiene clean,
+RUNBOOK covers D8 items, worker Running proof, fail-fast demo). **F4a closed**;
+F14/F16/F17/F18 verified fixed.
+
+**Non-blocking follow-ups (tracked; not in diff):**
+
+- **F15** — `docker-java 3.7.1` literal pin in `services/execution/pom.xml`
+  (F10/F13 dependency-hygiene class) — proposal only.
+- **F9 note extended** — execution→learning `RestClient` uses the static
+  builder (no injected `ObservationRegistry`), so the trace restarts at the
+  hop; `X-Correlation-Id` propagation preserved. Common-lib fix belongs to
+  the F9 follow-up.
+- **Minor proposal** — worker preflight catch-all labels any `RuntimeException`
+  from `pingCmd()` as "daemon unreachable"; cause chain is preserved. Optional
+  message polish.
