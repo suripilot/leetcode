@@ -86,7 +86,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | Brief | Phase | Status | File |
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
-| P2.5 | 2.5 — Observability | issued 2026-12-20 | `docs/briefs/P2.5-observability.md` |
+| P2.5 | 2.5 — Observability | in-progress 2026-12-20 — uncommitted WIP in working tree; see § Current resume point | `docs/briefs/P2.5-observability.md` |
 
 ## Phase status
 
@@ -106,7 +106,9 @@ Phase order, gates, and sequencing dependencies:
       `docs/briefs/P2-identity-rbac.md` § Gate verdict)
 - [ ] Phase 2.5 — Observability: OTel tracing/metrics in common libs
       (all services inherit); traceparent through Kafka; monitoring stack
-      (OTel collector, Prometheus, Grafana, Loki, Tempo) in compose + k8s
+      (OTel collector, Prometheus, Grafana, Loki, Tempo) in compose + k8s.
+      **In progress — paused 2026-12-20 mid-implementation; all code/config
+      written but uncommitted; see § Current resume point**
 - [ ] Phase 3 — Learning + Visualization: problem/category/detail APIs
       serving the seeded 150 catalog; Two Sum rich content (sections A–I)
       as versioned JSON; visualization step-schema + API
@@ -125,6 +127,68 @@ Phase order, gates, and sequencing dependencies:
       verification, k6 load tests, Trivy + dependency scanning, SLO
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
+
+## Current resume point (2026-12-20, stopped mid-Phase 2.5 at user request)
+
+Committed on `master` (local only — nothing pushed):
+
+- `5e3632a` Phase 2 implementation · `faf59ae` Phase 2 gate verdict
+  (PASS-WITH-FINDINGS) · `83e6d3f` workflow-asset tracking · `a2cbbac` P2.5
+  brief issued.
+
+**Uncommitted WIP (~34 files, `git status`):** Phase 2.5 implementation by
+Implementer subagent session `ses_d6b73bb92ffejYq56mADDLXMRQ`; compile was
+green at last check:
+
+- `common/common-events`: transactional outbox relay — `OutboxEventWriter`,
+  `OutboxRelay` (SmartLifecycle, `FOR UPDATE SKIP LOCKED` batch claims,
+  per-row CLIENT producer span with W3C `traceparent` injection, PUBLISHED/
+  FAILED marking, Micrometer counters), `OutboxRelayProperties`,
+  configurations + unit and Testcontainers (Postgres + Kafka) tests.
+- `common/common-web`: `CorrelationSpanProcessor`, `TracingMdcFilter`
+  (traceId/spanId → MDC), actuator metrics paths permitted in security
+  config, OTel test SDK + tests.
+- `services/identity`: outbox wiring — `AuthService.register()` writes
+  `UserRegisteredEvent` with the MDC correlation id; `AuthServiceTest` +
+  integration-test updates.
+- `services/gateway`: `GatewayCorrelationSpanProcessor` +
+  `GatewayObservabilityConfiguration` + test.
+- `deploy/monitoring/**` (otel-collector, prometheus, grafana dashboards +
+  provisioning — `platform-overview`, `correlation-lookup`, loki, promtail,
+  tempo), `deploy/k8s/monitoring/`, compose `monitoring` profile,
+  `.env.example`, `config-repo/application.yaml` + `identity.yaml` (ECS
+  logging, sampling 1.0, OTLP endpoint, relay enablement/topic),
+  `deploy/k8s/networkpolicy.yaml`.
+- Monitoring images pinned & pulled: otel-collector-contrib 0.167.0,
+  prometheus v3.17.0, grafana 13.4.0, loki/promtail 3.6.11, tempo 3.1.2.
+
+**Remaining steps to close P2.5** (per `docs/briefs/P2.5-observability.md`):
+
+1. Full verification: `mvn -B -ntp test`; integration suite; compose up with
+   `full` + `monitoring` profiles and every brief probe (gateway→identity→
+   Kafka round-trip trace in Tempo, Prometheus targets up, Grafana dashboards
+   render, correlation/trace IDs in logs/traces); `helm template` touched
+   charts. Fix anything red before replying.
+2. File `docs/adr/ADR-008` only for a real deviation from brief/plan;
+   otherwise record binding decisions in the reply.
+3. Update `docs/RUNBOOK.md` (monitoring profile, ports, operator flows) +
+   this CHECKLIST; append raw output to the brief's `## Reply`;
+   Status → `replied`.
+4. Commit locally (never push); leave the stack up and healthy with both
+   profiles. Then the Supervisor re-runs the P2.5 gate independently.
+
+**How to resume:** prefer resuming Implementer subagent session
+`ses_d6b73bb92ffejYq56mADDLXMRQ` via the Task tool (its context is preserved).
+Three resume attempts on 2026-12-20 each returned "Tool execution aborted" —
+if it fails again, start a fresh `implementer` task whose prompt is the brief
+plus this section, instructing it to verify the existing tree compiles and
+tests pass first instead of redoing written work. Do not rewrite the WIP.
+
+**Environment at pause:** Docker Desktop running; compose `full` stack up
+(15 containers healthy; `monitoring` profile not yet started); Vault seeded
+(dev-root-token); MailHog :8025; gateway :8080; identity host-internal.
+The phases 2.5–8 orchestration goal was reported blocked at this pause;
+resume orchestration from this section (P2.5 close-out first).
 
 ## Follow-ups (non-blocking, carried from phase gates)
 
