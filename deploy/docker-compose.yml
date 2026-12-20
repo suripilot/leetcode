@@ -259,6 +259,11 @@ services:
     # alone mounts the host socket. The `execution` API container deliberately
     # stays socket-free — it only enqueues rows and never touches Docker.
     # (The only other /var/run/docker.sock mount in this file is promtail's.)
+    # The image runs as non-root 1001:1001 while the mounted socket is
+    # root:root 0660, so add the socket's group instead of switching to root:
+    # root group 0 works on Docker Desktop; on Linux set
+    # DOCKER_GID=$(stat -c %g /var/run/docker.sock) before `docker compose up`.
+    group_add: ["${DOCKER_GID:-0}"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:

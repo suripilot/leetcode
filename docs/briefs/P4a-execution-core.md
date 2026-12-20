@@ -631,3 +631,49 @@ fail-fast demo, or DB/Vault steps (gate-executed on re-run).
 note (what changed + the Running evidence); flip the CHECKLIST P4a row
 suffix to `revision 3 fix landed — gate re-run pending`; commit locally;
 no push. Then the gate re-runs the blocked checks + integration + verdict.
+
+### Reply — Implementer (revision 3)
+
+**Changed (in-scope):**
+- `deploy/docker-compose.yml` — `execution-worker`: added
+  `group_add: ["${DOCKER_GID:-0}"]` with a comment (root group 0 on Docker
+  Desktop; on Linux set `DOCKER_GID=$(stat -c %g /var/run/docker.sock)`).
+  Container user stays `1001:1001`; socket mount unchanged.
+- `docs/RUNBOOK.md` — Phase 4: new "Worker Docker socket permissions
+  (`DOCKER_GID`)" subsection (Linux group setup + troubleshooting for
+  `BindException: Permission denied` / "daemon unreachable" with the socket
+  mounted).
+- No Java change (optional preflight-message tweak skipped to keep the
+  image/source identical).
+
+**F14 verification (partial — permission fixed, new blocker exposed):**
+`docker compose -f deploy/docker-compose.yml --profile full up -d
+--force-recreate execution-worker` → `docker inspect`: `User=1001:1001`,
+`GroupAdd=[0]`. Preflight now passes (socket permission resolved):
+
+```
+{"log":{"level":"INFO","logger":"...worker.SubmissionWorker"},"message":"Worker preflight OK: Docker daemon reachable, sandbox image leetcode150/execution-sandbox:latest present"}
+{"log":{"level":"INFO","logger":"...worker.SubmissionWorker"},"message":"Execution worker started (poll-interval=PT1S, batch-size=4, sandbox-image=leetcode150/execution-sandbox:latest)"}
+{"log":{"level":"INFO","logger":"...worker.SubmissionWorker"},"message":"Execution worker stopped"}
+```
+
+**However, the container does NOT stay Running:**
+`leetcode150-execution-worker-1 | exited | Exited (0) 21 seconds ago`.
+Logs end with `SpringContextShutdownHook` → `Execution worker stopped`
+~0.05s after startup, exit 0. Cause (previously masked by the preflight
+throw): `SubmissionWorker.start()` (line 94) calls
+`pollThread.setDaemon(true)`; with `--spring.main.web-application-type=none`
+no non-daemon thread remains after `main` returns, so the JVM exits 0 and
+the shutdown hook stops the context. This contradicts the class Javadoc
+("keeps the worker JVM alive (the container shows Running, never
+Exited(0))").
+
+**Stopped per contract** (discovery outside revision 3 scope; no
+architecture improvised, no Java diff, no image rebuild while the
+Supervisor's Maven suite runs). **Proposed F16 (blocking, one line):**
+remove `pollThread.setDaemon(true)` (or set it `false`) in
+`SubmissionWorker.java:94` so the poll thread keeps the non-web worker JVM
+alive; add a regression assertion if feasible; rebuild the execution
+image and re-verify worker Running + preflight/poll loop. F14 itself is
+confirmed fixed by the preflight OK above. Logs:
+`C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\worker-fix.log`.

@@ -286,6 +286,28 @@ worker instance owns the queue — ADR-010 §2). The Docker socket is
 mounted into `execution-worker` ONLY — the API container and every other
 service stay socket-free (ADR-010 §3).
 
+### Worker Docker socket permissions (`DOCKER_GID`)
+
+The worker image runs as non-root `1001:1001`; on Linux hosts the mounted
+`/var/run/docker.sock` is normally owned by a non-root group (e.g. `docker`
+or `root:root 0660`). Compose adds the socket's group to the worker via
+`group_add: ["${DOCKER_GID:-0}"]` — the default `0` (root group) works on
+Docker Desktop, where the socket is `root:root` 0660. On a Linux host, set
+the group before starting the stack:
+
+```sh
+DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose -f deploy/docker-compose.yml --profile full up -d execution-worker
+```
+
+**Troubleshooting:** if `execution-worker` exits 1 with `Worker preflight
+failed: Docker daemon unreachable` and the cause chain shows
+`java.net.BindException: Permission denied` on `/var/run/docker.sock` even
+though the socket is mounted, the process lacks permission on the socket —
+it is a group mismatch, not a missing mount. Fix the `DOCKER_GID` value
+(above) and recreate the worker
+(`docker compose -f deploy/docker-compose.yml --profile full up -d --force-recreate execution-worker`).
+Do not switch the container to root or move the socket mount.
+
 ### API surface
 
 | Endpoint | Authority | Notes |
