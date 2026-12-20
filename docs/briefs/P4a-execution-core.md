@@ -764,3 +764,89 @@ with what changed + Running evidence. Update the CHECKLIST P4a row suffix to
 
 F14 + F16 are both resolved; ready for the gate re-run (live probes,
 fail-fast demo, full-reactor integration, verdict).
+
+## Gate re-run verdict — P4a interim #2 (2026-12-20, Supervisor) — **FAIL**
+
+Independent verification after revisions 3–4 (logs under
+`C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\`):
+
+| Check | Result |
+|---|---|
+| F14 socket permission | FIXED — `GroupAdd=[0]` on worker, preflight OK inside container |
+| F16 worker liveness | FIXED — `SubmissionWorker.java:94` non-daemon; worker `running`; lifecycle test present; unit re-run **154 tests, 0 failures** (`unit-rerun.log`) |
+| Full-reactor integration | PASS — BUILD SUCCESS, `MVN_EXIT=0`, all reactor modules SUCCESS, **79 tests, 0 failures** (`integration.log`) |
+| F12 replay / helm / hygiene / scope | unchanged migrations; helm 9/9 + hygiene clean from interim gate; only compose/docs + execution Java/test touched |
+| Live probes | BLOCKED by F17 + F18 below |
+| Fail-fast demo | queued after F17/F18 |
+
+**Findings:**
+
+- **F17 (blocking, deployment wiring):** `execution` and
+  `execution-worker` receive no `LEARNING_URI` in compose (`x-app-env`
+  lacks it; only the gateway sets it) and none in helm
+  `execution/values.yaml`. `application.yml` maps
+  `leetcode150.services.learning.base-url: ${LEARNING_URI:http://localhost:8083}`,
+  so inside the containers the client calls `http://localhost:8083` →
+  `ResourceAccessException ... Connection refused` → fail-closed **422**
+  `"Problem content is not available for judging"` on every
+  `POST /api/v1/submissions`. Evidence: execution error log stack,
+  422 body, direct `wget` to `http://learning:8083/internal/v1/...` with
+  `X-Service-Token` returns 200. Integration tests override the property
+  in-process, which is why suites stayed green.
+- **F18 (blocking for live probes through the gateway):**
+  `services/gateway/src/main/java/com/leetcode150/gateway/config/CorrelationIdFilter.java:27`
+  sets the response `X-Correlation-Id` inside
+  `.then(Mono.fromRunnable(...))` after the response is committed →
+  `ReadOnlyHttpHeaders.set` throws `UnsupportedOperationException`, Netty
+  logs `Error finishing response. Closing connection`, and `curl.exe`
+  exits **18** (partial transfer) on the 422 through the gateway (login
+  200 exits 0). Pre-existing from `e1b3cee` (outside the P4a diff),
+  surfaced by the live probes; must be fixed for clean AC6 negative/error
+  responses through the gateway.
+
+## Supervisor revision 5 (micro-fix, 2026-12-20)
+
+**Scope (only these):**
+
+1. `deploy/docker-compose.yml` — add `LEARNING_URI: http://learning:8083`
+   to the environment of BOTH `execution` and `execution-worker` (mirror
+   identity's `USER_RBAC_URI` precedent). Do not add to `x-app-env`; keep
+   the diff minimal.
+2. `deploy/helm/execution/values.yaml` — add
+   `LEARNING_URI: http://learning:8083` under `app.env` (mirror gateway /
+   identity values).
+3. `services/gateway/src/main/java/com/leetcode150/gateway/config/CorrelationIdFilter.java`
+   — set the response header **before commit** via
+   `exchange.getResponse().beforeCommit(() -> { ...headers.set(HEADER,
+   finalCorrelationId); return Mono.empty(); })` instead of the
+   post-commit `.then(Mono.fromRunnable(...))`; keep request mutation and
+   filter order unchanged. Optional: a focused test only if cheap with
+   existing test deps (no new deps); regression criterion is no
+   `ReadOnlyHttpHeaders` error.
+4. `docs/RUNBOOK.md` — optional one-line Phase 4 note that `execution` /
+   `execution-worker` require `LEARNING_URI` in deployments; keep brief.
+
+**Verification (by the Implementer — not the full live-probe suite):**
+
+- Rebuild/restart: `docker compose -f deploy/docker-compose.yml --profile full up -d --build execution execution-worker gateway`
+  (`vault-init` one-shot may re-run, idempotent). Confirm `execution`
+  healthy, `execution-worker` Running (preflight OK + started, no
+  stopped/ERROR), gateway healthy; `docker inspect` shows
+  `LEARNING_URI=http://learning:8083` on both execution containers.
+- Smoke only (via gateway, temp JSON files, `curl.exe`):
+  login → `POST /api/v1/submissions` with the correct Java Two Sum
+  solution → **202** (not 422) and curl exit **0**; poll
+  `GET /api/v1/submissions/{id}` → **COMPLETED / verdict ACCEPTED**
+  (~30s budget); `GET /api/v1/submissions/{unknownId}` with token →
+  **404** and curl exit **0**; gateway logs after restart show 0
+  `UnsupportedOperationException` / `Error finishing response` for these
+  calls.
+- Do NOT run the five-verdict set, hidden-leak grep, fail-fast demo,
+  or DB/Vault steps (gate).
+
+**Reply / ledger:** append `### Reply — Implementer (revision 5)` with
+the evidence; update the CHECKLIST P4a row suffix to
+`revision 5 fix landed — gate re-run pending`; commit locally on top of
+HEAD (**do NOT push**); tree clean. Final message: commit hash, files
+changed, smoke evidence (statuses + curl exit codes + gateway error
+count), anything unexpected.
