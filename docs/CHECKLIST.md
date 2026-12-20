@@ -161,16 +161,35 @@ exception; worker model, sandbox hardening, verdict contract, and
 hidden-test containment in ADR-010 § Decision + brief decisions D1–D8).
 Next free ADR number: **ADR-011**.
 
-**Action for the next session:** the P4a revision-2 finish-and-verify
-session is running on `docs/briefs/P4a-execution-core.md` (slice A; it
-also reads the umbrella registry + ADR-010; heavy command output is
-file-redirected per the brief's mandatory evidence protocol). On its
-Reply: run the P4a interim gate — stack rebuild, `ldb_execution` +
-Vault re-seed, live probes, independent suite re-runs, verdict in the
-P4a brief § Gate verdict, push — then start the P4b session on
-`docs/briefs/P4b-progress.md`. The Implementer replies in the brief,
-updates CHECKLIST + RUNBOOK in its commit, ticks no phase box, writes
-no gate verdict, and does NOT push (Supervisor pushes at the gate).
+**PARK STATE (2026-12-20, user-directed):** P4a is parked at commit
+`3bf060d` (pushed): code complete (FIX 1–7 incl. base64-via-exec
+sandbox transfer; WIP audit kept all inherited pieces), Reply appended
+in the brief (lines 298–561), unit suite green full-reactor (153
+tests), integration evidence module-level (exec4: containment 4/4 +
+API 17/17; kafka-race-fix2: 2/2). The full-reactor integration run was
+interrupted at park — partial logs preserved under
+`C:\Users\Home\AppData\Local\Temp\opencode\p4a\`
+(`integration-final.log`, `integration-final2.log`; trailing MVN_EXIT
+markers there are post-kill artifacts, NOT completed-run verdicts).
+Park incident: the park order was misrouted to the dead first session,
+which executed it against the shared tree in parallel with the
+revision-2 worker (duplicate Reply appended + removed; worker JVMs
+killed; a stop order then ended the worker cleanly).
+
+**Action for the next session:** run the **P4a interim gate** — stack
+rebuild, `ldb_execution` creation + Vault re-seed, sandbox image
+rebuild check, live probes (five verdicts, hidden-leak grep, RUN mode,
+negatives, pagination, gateway internal probe, submission-events
+evidence), preflight fail-fast demo (closes F4a), independent
+full-suite re-runs (unit + full-reactor integration), F12 spot re-run,
+scope review of FIX 1–7, docker-java literal-pin hygiene finding
+(F10/F13 line) + F9-class trace note on the execution→learning hop,
+verdict in the P4a brief § Gate verdict, push. Then start the P4b
+session on `docs/briefs/P4b-progress.md` (fresh Implementer; update
+facts from the P4a Reply: 153 unit total, patterns). The Implementer
+replies in the brief, updates CHECKLIST + RUNBOOK in its commit, ticks
+no phase box, writes no gate verdict, and does NOT push (Supervisor
+pushes at the gate).
 
 Ledger corrections made at issuance (Supervisor): Phase 3 box ticked
 (gate verdict already recorded in `8ce3b0d`); P4 tracker row added; the

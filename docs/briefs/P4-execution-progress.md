@@ -636,3 +636,18 @@ split: a finish-and-verify Implementer session (unit/integration/F12/
 AC2 tests/docs/commit, file-redirected evidence protocol), then the
 Supervisor gate executes the stack rebuild + live probes + independent
 re-runs + verdict. See the P4a brief § Supervisor revision 2.
+
+**Park (same day, after revision 2):** the phase was parked at commit
+`3bf060d` (tree clean, pushed): P4a code complete (FIX 1–7 incl.
+base64-via-exec sandbox transfer), Reply appended (unit 153 green
+full-reactor; integration evidence module-level), full-reactor
+integration interrupted at park (partial logs preserved). Park
+incident: the park order was misrouted to the dead first session,
+which executed it against the shared tree in parallel with the
+revision-2 worker (duplicate Reply appended + removed; worker's
+evidence JVMs killed; a stop order then ended the worker). Resuming
+Supervisor: run the P4a interim gate per § revision 2 (stack rebuild,
+`ldb_execution` + Vault re-seed, live probes incl. hidden-leak grep +
+preflight fail-fast, independent full-suite re-runs, F12 spot re-run,
+scope review of FIX 1–7, docker-java literal-pin hygiene finding
+(F10/F13 line), F9-class trace note), then the P4b session.
