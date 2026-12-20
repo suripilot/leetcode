@@ -95,7 +95,8 @@ appended to the same file under `## Reply`. Lifecycle:
 | Brief | Phase | Status | File |
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
-| P2.5 | 2.5 — Observability | replied 2026-12-20 — verification complete (all nine ACs evidenced in the brief's Reply; unit + integration suites green; four fixes recorded); gate pending | `docs/briefs/P2.5-observability.md` |
+| P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
+| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | issued 2026-12-20 | `docs/briefs/P3-0-flyway-autoconfig.md` |
 
 ## Phase status
 
@@ -113,14 +114,13 @@ Phase order, gates, and sequencing dependencies:
       JWT key pair under `secret/identity-jwt` per ADR-007.
       **Gate 2026-12-20: PASS-WITH-FINDINGS** (verdict + findings F1–F6 in
       `docs/briefs/P2-identity-rbac.md` § Gate verdict)
-- [ ] Phase 2.5 — Observability: OTel tracing/metrics in common libs
+- [x] Phase 2.5 — Observability: OTel tracing/metrics in common libs
       (all services inherit); transactional outbox relay with explicit W3C
       `traceparent` injection through Kafka; monitoring stack (OTel collector,
       Prometheus, Grafana, Loki, Promtail, Tempo) under the additive compose
       `monitoring` profile + k8s parity manifests; deviations in ADR-008.
-      **Parked 2026-12-20: implementation complete and committed in a
-      compilable, unit-green state; verification reply + gate pending —
-      see § Current resume point**
+      **Gate 2026-12-20: PASS-WITH-FINDINGS** (verdict + findings F7–F11 in
+      `docs/briefs/P2.5-observability.md` § Gate verdict)
 - [ ] Phase 3 — Learning + Visualization: problem/category/detail APIs
       serving the seeded 150 catalog; Two Sum rich content (sections A–I)
       as versioned JSON; visualization step-schema + API
@@ -140,33 +140,32 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P2.5 verification complete — gate pending)
+## Current resume point (2026-12-20, P2.5 gate PASSED — P3-0 issued)
 
-P2.5 verification ran to green on 2026-12-20: all nine acceptance criteria are
-evidenced in `docs/briefs/P2.5-observability.md` § Reply (unit suite 89
-tests, integration suite 27 tests, live gateway→identity→Kafka round trip in
-Tempo/Loki/Prometheus/Kafka/Grafana). Four fixes were applied during
-verification (three test-side; one request-scoped log line in `AuthService`
-for AC3's log leg) and are recorded in the Reply; they are committed together
-with the Reply. The park-time implementation commit remains `538710b`;
-nothing has been pushed.
+P2.5 gate: **PASS-WITH-FINDINGS** (2026-12-20). The Supervisor independently
+re-ran both suites (89 unit + 27 integration, BUILD SUCCESS), every live probe
+(Tempo traces + span cross-checks, Loki, Kafka traceparent, Prometheus 9/9,
+Grafana, profile gating, k8s additive diff), the hygiene scans, and the diff
+review. Verdict + findings F7–F11 are in `docs/briefs/P2.5-observability.md`
+§ Gate verdict. The verification fixes (`d0eef6f`) were pushed together with
+the verdict commit (CI verification per the F6 precedent).
 
 **What is NOT done (next run picks these up, in order):**
 
-1. Supervisor re-runs the P2.5 gate independently and records the verdict in
-   the brief's "Gate verdict" section (the Phase 2.5 box in § Phase status
-   stays unticked until then).
-2. Then Phase 3 — with the F4b `spring-boot-flyway` follow-up brief **first**
-   (learning needs its migrations).
+1. **P3-0 (issued 2026-12-20):** Flyway autoconfiguration fix for the five
+   dormant services — closes F4b; `docs/briefs/P3-0-flyway-autoconfig.md`.
+   Implementer working; gate pending.
+2. Then **Phase 3** — the P3 brief (Learning + Visualization) is drafted and
+   staged in the Supervisor's temp area (`brief-P3-draft.md`); it issues only
+   after the P3-0 gate passes (learning's migrations must apply first).
 
-**Environment at verification time:** Docker Desktop running; compose stack
-up and healthy with `--profile full --profile monitoring` (21 containers; all
-six monitoring services healthy); Vault seeded (dev-root-token); MailHog
-:8025; gateway :8080; Prometheus :9090; Grafana :3000 (dev admin
-`admin`/`admin`, anonymous Viewer enabled); Loki :3100; Tempo :3200;
-identity host-internal. minikube is NOT running (AC8 was verified
-cluster-free). The phases 2.5–8 orchestration goal was stopped at the user's
-park request; resume orchestration from this section.
+**Environment at gate time:** Docker Desktop running; compose stack up and
+healthy with `--profile full --profile monitoring` (21 containers; all six
+monitoring services healthy; the identity image includes the `d0eef6f`
+register log line); Vault seeded (dev-root-token); gateway :8080; Prometheus
+:9090; Grafana :3000 (dev admin `admin`/`admin`, anonymous Viewer enabled);
+Loki :3100; Tempo :3200; MailHog :8025; identity host-internal. minikube is
+NOT running (AC8 was verified cluster-free).
 
 ## Follow-ups (non-blocking, carried from phase gates)
 
@@ -190,4 +189,21 @@ From the Phase 2 gate (details + evidence in `docs/briefs/P2-identity-rbac.md`
   brief required **before Phase 3** (learning needs its migrations).
 - **F5** — gateway routing still has no contract tests (standing since Phase 1).
 - **F6** — commit `5e3632a` is local-only (push withheld); verify CI green on
-  push.
+  push. Resolved 2026-12-20: pushed; CI + Release green on `master`.
+
+From the Phase 2.5 gate (details + evidence in
+`docs/briefs/P2.5-observability.md` § Gate verdict):
+
+- **F7** — gateway spans lack the `correlation.id` attribute (reactive MDC
+  best-effort; identity spans carry it; the round trip is one trace via W3C).
+  Follow-up: reactive-context-based gateway span processor.
+- **F8** — pre-existing gateway `UnsupportedOperationException` logged on
+  committed responses (`ReadOnlyHttpHeaders.set` in the reactive correlation
+  path; response still 201). Filter predates P2.5 (`e1b3cee`).
+- **F9** — identity→user-rbac trace discontinuity: the outbound RestClient
+  is not instrumented, so the hop starts its own trace.
+- **F10** — `bcprov-jdk18on:1.82` literal pin in `services/identity/pom.xml`
+  (Boot BOM does not manage bouncycastle; pre-existing since Phase 2).
+  Dependency-hygiene follow-up.
+- **F11** — `deploy/k8s/` has no `kustomization.yaml` (plain manifests);
+  structural checks need a synthesized kustomization. Minor ops follow-up.
