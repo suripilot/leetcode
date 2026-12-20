@@ -38,6 +38,12 @@ Compose profiles are additive only; there is no "minimal" profile (see
 under a further additive `monitoring` profile — see
 [Monitoring stack](#monitoring-stack-additive-monitoring-profile).
 
+Database schemas are Flyway-managed and migrate on startup: the five
+services' schemas (`learning`, `visualization`, `notification`, `progress`,
+`analytics`) now behave like `identity`/`rbac` (Boot 4 requires
+`spring-boot-flyway` next to `flyway-core` — see ADR-009, brief P3-0); the
+learning catalog seed (150 problems / 23 categories) applies with them.
+
 ## Verify
 
 ```sh

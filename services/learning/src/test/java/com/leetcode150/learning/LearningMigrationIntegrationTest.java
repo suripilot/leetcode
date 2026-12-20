@@ -59,7 +59,7 @@ class LearningMigrationIntegrationTest {
             // History table exists and V1-V3 all applied successfully.
             assertEquals(List.of("1", "2", "3"),
                     queryColumn(connection,
-                            "select version from learning.flyway_schema_history order by installed_rank"));
+                            "select version from learning.flyway_schema_history where type = 'SQL' order by installed_rank"));
             assertEquals(0, queryCount(connection,
                     "select count(*) from learning.flyway_schema_history where success = false"));
 

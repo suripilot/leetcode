@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: notification
+  cloud:
+    vault:
+      enabled: false
+      uri: http://localhost:1
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ldb_notification
+    username: test
+    password: test
+  flyway:
+    enabled: true
+    schemas: notification
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:1/oauth2/jwks
+
+server:
+  port: 0

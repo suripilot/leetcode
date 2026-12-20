@@ -8,7 +8,7 @@ CREATE TABLE visualization.primitive (
 );
 
 INSERT INTO visualization.primitive (id, name, spec) VALUES (
-    '00000000-0000-0000-0000-00000101',
+    '00000000-0000-0000-0000-000000000101',
     'array-hashmap',
     '{"type": "array-hashmap", "description": "Walk an array once while recording seen values in a hash map", "steps": [{"action": "scan", "target": "array"}, {"action": "lookup", "target": "hashmap"}, {"action": "record", "target": "hashmap"}]}'::jsonb
 );

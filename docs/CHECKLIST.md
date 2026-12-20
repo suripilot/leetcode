@@ -100,7 +100,7 @@ appended to the same file under `## Reply`. Lifecycle:
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
-| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | revised (**Revision 1**) 2026-12-20 — deps + learning test landed (`60ce8dc`, local); ADR-009 **accepted** after Supervisor verification (11-file sweep: 9 clean + exactly 2 defects; fixes proven); two one-token SQL fixes approved; implementation continuing | `docs/briefs/P3-0-flyway-autoconfig.md` |
+| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | replied 2026-12-20 (**Revision 1** complete) — two approved SQL fixes applied; four test trees; 89 unit + 32/32 integration green; live proof on the rebuilt five-service stack (catalog seed applied: 150/23/2/2); awaiting gate verdict | `docs/briefs/P3-0-flyway-autoconfig.md` |
 
 ## Phase status
 
@@ -144,31 +144,31 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P2.5 gate PASSED — P3-0 Revision 1 issued)
+## Current resume point (2026-12-20, P3-0 Revision 1 REPLIED — awaiting gate verdict)
 
-P2.5 gate: **PASS-WITH-FINDINGS** (2026-12-20). The Supervisor independently
-re-ran both suites (89 unit + 27 integration, BUILD SUCCESS), every live probe
-(Tempo traces + span cross-checks, Loki, Kafka traceparent, Prometheus 9/9,
-Grafana, profile gating, k8s additive diff), the hygiene scans, and the diff
-review. Verdict + findings F7–F11 are in `docs/briefs/P2.5-observability.md`
-§ Gate verdict. The verification fixes (`d0eef6f`) were pushed together with
-the verdict commit (CI verification per the F6 precedent).
+P3-0 Revision 1 (2026-12-20): **replied**. The two authorized one-token SQL
+fixes are applied (learning V2 `p.id`; visualization V1 padded UUID —
+`git diff` confirmed exactly those two lines); the four remaining
+integration test trees landed; AC2 green (89 unit + 32/32 integration,
+BUILD SUCCESS); AC3 live proof captured on the rebuilt five-service stack
+(Flyway applied everywhere from `null`; learning catalog seeded: 150
+problems / 23 categories / 2 topics / 2 links; visualization primitive with
+the padded UUID; all five histories `success = true`; 21 containers
+healthy, monitoring untouched); AC4 hygiene greps clean + CHECKLIST/RUNBOOK
+updated in the same commit. Raw evidence in
+`docs/briefs/P3-0-flyway-autoconfig.md` § Reply → Revision 1 completion.
+Commit is local-only (push withheld; Supervisor pushes at gate).
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **P3-0 (Revision 1 issued 2026-12-20):** Flyway autoconfiguration fix
-   for the five dormant services — closes F4b;
-   `docs/briefs/P3-0-flyway-autoconfig.md`. Deps + learning test landed
-   (`60ce8dc`, local-only); the fresh-DB sweep found two broken
-   migrations (learning V2 ambiguous `id`; visualization V1 malformed
-   UUID). **ADR-009 accepted** after Supervisor verification (full-repo
-   11-file sweep: 9 clean + exactly those 2 defects; both one-token
-   fixes proven on fresh `postgres:17-alpine`). Revision 1 approves
-   exactly those two SQL edits; Implementer completes: fixes, four
-   remaining test trees, AC2/AC3/AC4, RUNBOOK line — then the P3-0 gate.
+1. **P3-0 gate verdict** (Supervisor): independent verification of the
+   Revision 1 evidence; the verdict formally closes F4b (F4b is currently
+   annotated fix-landed/AC3-proven, not closed).
 2. Then **Phase 3** — the P3 brief (Learning + Visualization) is drafted and
    staged in the Supervisor's temp area (`brief-P3-draft.md`); it issues only
-   after the P3-0 gate passes (learning's migrations must apply first).
+   after the P3-0 gate passes. The blocking condition is cleared: learning's
+   migrations (incl. the catalog seed) now apply on a fresh DB and on the
+   live stack.
 
 **Environment at gate time:** Docker Desktop running; compose stack up and
 healthy with `--profile full --profile monitoring` (21 containers; all six
@@ -204,6 +204,12 @@ From the Phase 2 gate (details + evidence in `docs/briefs/P2-identity-rbac.md`
   visualization V1), so the catalog seed still does not apply. ADR-009
   **accepted** 2026-12-20 (Revision 1 approves the two one-token fixes);
   F4b closes when the P3-0 gate verifies the live proof.
+  **Update (P3-0 Revision 1, 2026-12-20):** both fixes landed and verified
+  — full-repo 11-file sweep on the fixed files **11/11 clean**; live proof
+  on the rebuilt stack: Flyway applied all five schemas (learning v1–v3
+  incl. the catalog seed — 150 problems / 23 categories; every history row
+  `success = true`). F4b annotated **fix-landed / AC3-proven**; formal
+  closure at the P3-0 gate verdict.
 - **F5** — gateway routing still has no contract tests (standing since Phase 1).
 - **F6** — commit `5e3632a` is local-only (push withheld); verify CI green on
   push. Resolved 2026-12-20: pushed; CI + Release green on `master`.

@@ -184,4 +184,4 @@ INSERT INTO learning.topic (id, name, slug) VALUES
 ('00000003-0000-4000-8000-000000000002', 'Hash Table', 'hash-table');
 
 INSERT INTO learning.problem_topic (problem_id, topic_id)
-SELECT id, t.id FROM learning.problem p CROSS JOIN learning.topic t WHERE p.slug = 'two-sum' AND t.slug IN ('array', 'hash-table');
+SELECT p.id, t.id FROM learning.problem p CROSS JOIN learning.topic t WHERE p.slug = 'two-sum' AND t.slug IN ('array', 'hash-table');

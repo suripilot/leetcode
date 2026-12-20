@@ -2,8 +2,8 @@
 
 - Phase: 3 prerequisite (slice P3-0) — closes CHECKLIST follow-up **F4b**
 - Issued: 2026-12-20 by Supervisor
-- Status: revised (Revision 1 issued 2026-12-20 — ADR-009 accepted; two
-  SQL fixes approved; implementation continuing)
+- Status: replied (Revision 1 completion 2026-12-20 — fixes + four test
+  trees + AC2/AC3/AC4 green; awaiting gate verdict)
 
 Gate: the standing Phase Gate Checklist in `docs/CHECKLIST.md`. The phase-specific
 criterion is the F4b finding itself (`docs/briefs/P2-identity-rbac.md` § Gate
@@ -460,3 +460,159 @@ been caught before any brief was written (see ADR-009 § Consequences).
 Local only (**not pushed**), single commit containing: the five pom edits, the
 learning `src/test` tree (test class + test `application.yml`), ADR-009, this
 Reply + status change, and the CHECKLIST updates.
+
+## Revision 1 completion (Implementer, 2026-12-20)
+
+**Complete — all acceptance criteria green. Awaiting the gate verdict.**
+
+### The two authorized SQL fixes (exactly; nothing else touched)
+
+`git diff` on the working tree confirmed exactly two changed lines before
+anything else was done:
+
+```diff
+--- a/services/learning/src/main/resources/db/migration/V2__catalog_seed.sql
++++ b/services/learning/src/main/resources/db/migration/V2__catalog_seed.sql
+@@ -184,4 +184,4 @@
+ INSERT INTO learning.problem_topic (problem_id, topic_id)
+-SELECT id, t.id FROM learning.problem p CROSS JOIN learning.topic t WHERE p.slug = 'two-sum' AND t.slug IN ('array', 'hash-table');
++SELECT p.id, t.id FROM learning.problem p CROSS JOIN learning.topic t WHERE p.slug = 'two-sum' AND t.slug IN ('array', 'hash-table');
+
+--- a/services/visualization/src/main/resources/db/migration/V1__visualization_baseline.sql
++++ b/services/visualization/src/main/resources/db/migration/V1__visualization_baseline.sql
+@@ -8,7 +8,7 @@
+ INSERT INTO visualization.primitive (id, name, spec) VALUES (
+-    '00000000-0000-0000-0000-00000101',
++    '00000000-0000-0000-0000-000000000101',
+     'array-hashmap',
+```
+
+### Full-repo sweep re-run on the FIXED files (F12 standing rule)
+
+Method identical to the escalation sweep: throwaway `postgres:17-alpine`
+(`p30-sweep`), fresh `ldb_*` databases with empty schemas, all 11 migration
+files of all seven schema-owning services replayed in version order via
+`psql -U postgres -d <db> -v ON_ERROR_STOP=1 -f <file>`; container removed
+after capture.
+
+```text
+ldb_identity      / V1__identity_baseline.sql      exit 0
+ldb_identity      / V2__outbox_events.sql          exit 0
+ldb_rbac          / V1__rbac_baseline.sql          exit 0
+ldb_learning      / V1__learning_baseline.sql      exit 0
+ldb_learning      / V2__catalog_seed.sql           exit 0   (fixed)
+ldb_learning      / V3__outbox_events.sql          exit 0
+ldb_visualization / V1__visualization_baseline.sql exit 0   (fixed)
+ldb_notification  / V1__notification_baseline.sql  exit 0
+ldb_progress      / V1__progress_baseline.sql      exit 0
+ldb_progress      / V2__outbox_events.sql          exit 0
+ldb_analytics     / V1__analytics_baseline.sql     exit 0
+=== sweep: 11 files, 0 failures ===
+
+Data probes (fixed files):
+problems=150
+categories=23
+topics=2
+problem_topic=2
+primitives=1 id=00000000-0000-0000-0000-000000000101 name=array-hashmap
+```
+
+**11/11 clean** (the earlier "7 of 9" wording in the first Reply was the
+noted error — the repo has 11 migration files).
+
+### AC2 — integration suite green (32/32)
+
+Four new test trees landed (visualization, notification, progress,
+analytics), each mirroring the learning pattern: test `application.yml`
+(vault/config disabled, `flyway.schemas`, `ddl-auto: validate`,
+`server.port: 0`) + one `@SpringBootTest(RANDOM_PORT)` + `@Testcontainers` +
+`@Tag("integration")` class with a static `postgres:17-alpine` container,
+`@DynamicPropertySource`, plain JDBC assertions, no `@Autowired` (F1
+lesson). Visualization additionally asserts the seeded primitive row with
+the padded UUID. No pom changes were needed (BOM-managed Testcontainers
+deps from `60ce8dc`).
+
+```text
+mvn -B -ntp test                                            -> 89 unit tests, 0 failures, BUILD SUCCESS (unchanged)
+mvn -B -ntp test "-DexcludedGroups=" "-Dgroups=integration" -> exit 0, BUILD SUCCESS:
+
+Tests run: 2  -- in com.leetcode150.common.events.OutboxRelayIntegrationTest
+Tests run: 13 -- in com.leetcode150.identity.IdentityIntegrationTest
+Tests run: 12 -- in com.leetcode150.rbac.RbacIntegrationTest
+Tests run: 1  -- in com.leetcode150.learning.LearningMigrationIntegrationTest
+Tests run: 1  -- in com.leetcode150.visualization.VisualizationMigrationIntegrationTest
+Tests run: 1  -- in com.leetcode150.progress.ProgressMigrationIntegrationTest
+Tests run: 1  -- in com.leetcode150.notification.NotificationMigrationIntegrationTest
+Tests run: 1  -- in com.leetcode150.analytics.AnalyticsMigrationIntegrationTest
+= 32/32 (27 pre-existing + 5 new)
+```
+
+**Test-side correction (no migration/config change):** the learning
+test's version-list assertion first failed `expected: <[1, 2, 3]> but was:
+<[null, 1, 2, 3]>` — Flyway records a `SCHEMA`-type marker row
+(`<< Flyway Schema Creation >>`, version NULL, rank 0) when it creates the
+schema itself. Verified: the live identity/rbac histories carry the same
+marker rows; the P2 tests simply never asserted against the history table.
+All five tests now filter version lists by `type = 'SQL'` (the
+`success = false` count still covers all rows).
+
+### AC3 — live proof on the rebuilt stack
+
+```text
+docker compose --file deploy/docker-compose.yml --profile full build \
+    learning visualization notification progress analytics   -> exit 0
+docker compose --file deploy/docker-compose.yml --profile full \
+    up -d learning visualization notification progress analytics
+    -> five containers Recreated + started; all healthy
+```
+
+Flyway log evidence (live containers; JSON logs; every service migrated
+from `"Current version of schema \"<svc>\": null"`):
+
+```text
+learning:      Successfully applied 3 migrations to schema "learning", now at version v3 (execution time 00:00.116s)
+visualization: Successfully applied 1 migration to schema "visualization", now at version v1 (execution time 00:00.016s)
+notification:  Successfully applied 1 migration to schema "notification", now at version v1 (execution time 00:00.019s)
+progress:      Successfully applied 2 migrations to schema "progress", now at version v2 (execution time 00:00.043s)
+analytics:     Successfully applied 1 migration to schema "analytics", now at version v1 (execution time 00:00.015s)
+```
+
+psql probes (all five DBs):
+
+```text
+ldb_learning:      problems=150  categories=23  topics=2  problem_topic=2
+                   history: 1 learning baseline / 2 catalog seed / 3 outbox events — all success=true
+ldb_visualization: primitives=1 id=00000000-0000-0000-0000-000000000101 name=array-hashmap
+                   history: 1 visualization baseline — success=true
+ldb_notification:  tables: message, preference, flyway_schema_history
+                   history: 1 notification baseline — success=true
+ldb_progress:      tables: outbox_event, streak, topic_mastery, user_problem_state, flyway_schema_history
+                   history: 1 progress baseline / 2 outbox events — success=true
+ldb_analytics:     tables: event_rollup_daily, problem_stats, user_activity_daily, flyway_schema_history
+                   history: 1 analytics baseline — success=true
+```
+
+Stack state: **21 containers running** (full + monitoring profiles), all
+healthy (mailhog has no healthcheck by design); monitoring stack untouched
+(no rebuilds, no restarts).
+
+### AC4 — hygiene + docs (same commit)
+
+```text
+git grep -niE "TODO|FIXME|placeholder" -- services              -> no matches (exit 1)
+git grep --untracked -niE "TODO|FIXME|placeholder" -- services  -> no matches (exit 1)  [covers the new test trees]
+```
+
+- `docs/CHECKLIST.md` — P3-0 row → replied; resume point updated; F4b
+  annotated **fix-landed / AC3-proven** (formal closure deferred to the
+  gate verdict, per the brief). Same commit. No phase boxes ticked; no
+  verdict written.
+- `docs/RUNBOOK.md` — Flyway-managed-schemas line added (truthful after
+  the fixes). Same commit.
+
+### Commit (Revision 1)
+
+Local only (**not pushed**), single commit containing: the two authorized
+SQL fixes, the four new test trees, the learning test's `type = 'SQL'`
+correction, the CHECKLIST updates, the RUNBOOK line, and this Reply +
+status change.
