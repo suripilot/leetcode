@@ -102,7 +102,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
 | P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
-| P4 | 4 — Execution + Progress | **issued** 2026-12-20 — ADR-010 accepted at issuance; readiness snapshot produced the same day (overdue per plan step 5); next step: fresh Implementer session on the brief | `docs/briefs/P4-execution-progress.md` |
+| P4 | 4 — Execution + Progress | **in-progress** 2026-12-20 — ADR-010 accepted at issuance; readiness snapshot produced the same day (overdue per plan step 5); Implementer session started on the brief | `docs/briefs/P4-execution-progress.md` |
 
 ## Phase status
 
