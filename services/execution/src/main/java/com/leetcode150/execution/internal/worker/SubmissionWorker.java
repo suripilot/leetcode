@@ -91,7 +91,6 @@ public class SubmissionWorker implements SmartLifecycle {
         preflight();
         running = true;
         pollThread = new Thread(this::pollLoop, "execution-worker-poll");
-        pollThread.setDaemon(true);
         pollThread.start();
         log.info("Execution worker started (poll-interval={}, batch-size={}, sandbox-image={})",
                 properties.getPollInterval(), properties.getBatchSize(), properties.getSandboxImage());

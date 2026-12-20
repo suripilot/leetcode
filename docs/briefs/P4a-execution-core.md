@@ -734,3 +734,33 @@ with what changed + Running evidence. Update the CHECKLIST P4a row suffix to
 `revision 4 fix landed — gate re-run pending`. Commit locally on top of HEAD
 (do NOT push). Final message: commit hash, files changed, Running evidence
 (state + 2–3 log lines), anything unexpected.
+
+### Reply — Implementer (revision 4)
+
+**Changed:**
+- `services/execution/src/main/java/com/leetcode150/execution/internal/worker/SubmissionWorker.java`
+  — removed `pollThread.setDaemon(true)` (line 94): the poll thread is now
+  non-daemon by default and keeps the non-web worker JVM alive. No other
+  behaviour changed (stop/isRunning/recovery/preflight/judging untouched).
+- `services/execution/src/test/java/com/leetcode150/execution/internal/worker/SubmissionWorkerLifecycleTest.java`
+  (new, focused) — asserts `start()` leaves `execution-worker-poll`
+  non-daemon and alive, and `stop()` terminates it (mocked collaborators,
+  no new dependencies). Targeted run after `MVN_EXIT=0` appeared in
+  `integration.log`: `Tests run: 1, Failures: 0, Errors: 0, Skipped: 0` —
+  BUILD SUCCESS.
+
+**Verification:**
+- Image rebuilt (`docker compose ... build execution`, exit 0); both
+  `execution` and `execution-worker` recreated
+  (`up -d --force-recreate execution-worker execution`, exit 0).
+- `docker compose -f deploy/docker-compose.yml ps`:
+  `leetcode150-execution-1 | running | Up 40 seconds (healthy)` and
+  `leetcode150-execution-worker-1 | running | Up 29 seconds` (still Running
+  after the wait; `worker-fix2.log` has 0 `worker stopped`/ERROR lines).
+- Worker logs (`C:\Users\Home\AppData\Local\Temp\opencode\p4a-gate\worker-fix2.log`):
+  - `Worker preflight OK: Docker daemon reachable, sandbox image leetcode150/execution-sandbox:latest present`
+  - `Execution worker started (poll-interval=PT1S, batch-size=4, sandbox-image=leetcode150/execution-sandbox:latest)`
+  - `Started ExecutionApplication in 5.084 seconds`
+
+F14 + F16 are both resolved; ready for the gate re-run (live probes,
+fail-fast demo, full-reactor integration, verdict).
