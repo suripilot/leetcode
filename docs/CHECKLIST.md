@@ -102,6 +102,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
 | P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
+| P4 | 4 — Execution + Progress | **issued** 2026-12-20 — ADR-010 accepted at issuance; readiness snapshot produced the same day (overdue per plan step 5); next step: fresh Implementer session on the brief | `docs/briefs/P4-execution-progress.md` |
 
 ## Phase status
 
@@ -126,9 +127,13 @@ Phase order, gates, and sequencing dependencies:
       `monitoring` profile + k8s parity manifests; deviations in ADR-008.
       **Gate 2026-12-20: PASS-WITH-FINDINGS** (verdict + findings F7–F11 in
       `docs/briefs/P2.5-observability.md` § Gate verdict)
-- [ ] Phase 3 — Learning + Visualization: problem/category/detail APIs
+- [x] Phase 3 — Learning + Visualization: problem/category/detail APIs
       serving the seeded 150 catalog; Two Sum rich content (sections A–I)
       as versioned JSON; visualization step-schema + API
+      **Gate 2026-12-20: PASS-WITH-FINDINGS** (verdict + findings F13 in
+      `docs/briefs/P3-learning-visualization.md` § Gate verdict; F7/F8
+      carried). Box checked at P4 issuance — ledger correction; the
+      verdict itself was recorded in commit `8ce3b0d`.
 - [ ] Phase 4 — Execution + Progress: execution API + sandbox worker;
       submission persistence; outbox → `submission-events`; progress/
       streaks/bookmarks/notes
@@ -145,36 +150,34 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P3 gate PASSED — Phase 4 next)
+## Current resume point (2026-12-20, P4 issued — Implementer session next)
 
-P3-0 (Flyway autoconfig, F4b): gate-PASS 2026-12-20, no findings — **F4b
-closed** (evidence in `docs/briefs/P3-0-flyway-autoconfig.md` § Gate verdict).
+**Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
+audit complete; **ADR-010 accepted at issuance** (execution gets
+`ldb_execution` + transactional outbox — supersedes ADR-004's no-DB
+exception; worker model, sandbox hardening, verdict contract, and
+hidden-test containment in ADR-010 § Decision + brief decisions D1–D8).
+Next free ADR number: **ADR-011**.
 
-**Phase 3 (Learning + Visualization): gate-PASS (PASS-WITH-FINDINGS)
-2026-12-20 — phase accepted.** The gate independently re-verified every
-Reply claim at commit `04d43a4`: scope = learning/visualization + docs only;
-targeted code review (V4 all-original prose + correct A–I section mapping;
-V2 plain UUID problem ref, no cross-DB FK; two-layer validator;
-`PROBLEM_VIEW` method security on every endpoint; constructor injection
-throughout); F12 sweep on the committed files = **6/6 CLEAN** (150/23/
-published 1; 1 primitive / 5 steps); both suites re-run (**111 unit +
-51/51 integration**, BUILD SUCCESS, fresh elapsed times); live probes
-confirmed every AC1–AC6 figure (categories 23 summing 150; problems 150;
-filters 9/38/94/18; two-sum hidden-leak 0; 401/400 negatives; 14-span
-traces carrying the client `correlation.id` end-to-end; ECS log lines +
-Prometheus counters incl. the 400 CLIENT_ERROR); hygiene greps clean;
-helm 10/10. Verdict + evidence:
-`docs/briefs/P3-learning-visualization.md` § Gate verdict. **Findings:**
-F13 registered (networknt literal pin — F10 class, dependency hygiene);
-F7/F8 re-confirmed by the Implementer and carried. Push + CI/Release
-follow after this verdict.
+**Action for the next session:** start a fresh Implementer session on
+`docs/briefs/P4-execution-progress.md` (per `.kilo/agent/implementer.md`).
+The brief is self-contained: verified current state, scope boundaries,
+binding decisions, acceptance criteria AC1–AC8, and the verification
+command list. The Implementer replies in the brief, updates CHECKLIST +
+RUNBOOK in its commit, ticks no phase box, writes no gate verdict, and
+does NOT push (Supervisor pushes at the gate).
+
+Ledger corrections made at issuance (Supervisor): Phase 3 box ticked
+(gate verdict already recorded in `8ce3b0d`); P4 tracker row added; the
+overdue readiness snapshot (plan step 5 — every 3 phases) produced as
+`docs/readiness-snapshot-2026-12-20.md`.
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **Phase 4 (Execution + Progress):** Supervisor audit of the current
-   execution/progress state (F4a: `execution-worker` exits 0 — Phase 4
-   scope), the plan file's Phase 4 gate definition, then draft + issue the
-   P4 brief. Next free ADR number: **ADR-010**.
+1. **Phase 4 implementation** — Implementer session on the P4 brief
+   (execution service + worker + sandbox image; progress consumer +
+   bookmarks/notes; learning internal judging endpoint). Gate after the
+   Reply.
 2. Carried follow-ups F1–F3, F5, F7–F13 — all non-blocking (see below).
 
 **Environment at resume time:** Docker Desktop running; compose stack up and
