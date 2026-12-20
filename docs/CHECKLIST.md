@@ -95,7 +95,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | Brief | Phase | Status | File |
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
-| P2.5 | 2.5 — Observability | in-progress (parked 2026-12-20) — implementation complete, unit suite green at park; verification reply + gate pending; see § Current resume point | `docs/briefs/P2.5-observability.md` |
+| P2.5 | 2.5 — Observability | replied 2026-12-20 — verification complete (all nine ACs evidenced in the brief's Reply; unit + integration suites green; four fixes recorded); gate pending | `docs/briefs/P2.5-observability.md` |
 
 ## Phase status
 
@@ -140,44 +140,33 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, parked mid-P2.5 at user request)
+## Current resume point (2026-12-20, P2.5 verification complete — gate pending)
 
-Phase 2.5 (observability) implementation is **complete but parked**. Parked
-state verified at park time: `mvn -B -ntp test-compile` BUILD SUCCESS and the
-full unit suite green (89 tests, `mvn -B -ntp test`); compose stack up and
-healthy with `full` + `monitoring` profiles (15 + 6 containers). The park
-commit on `master` (local only, nothing pushed) contains this CHECKLIST
-update, the P2.5 brief status fix, ADR-008, the RUNBOOK monitoring section,
-all implementation code/tests, `deploy/monitoring/**`, `deploy/k8s/monitoring/`,
-the compose `monitoring` profile, `.env.example`, and config-repo changes.
+P2.5 verification ran to green on 2026-12-20: all nine acceptance criteria are
+evidenced in `docs/briefs/P2.5-observability.md` § Reply (unit suite 89
+tests, integration suite 27 tests, live gateway→identity→Kafka round trip in
+Tempo/Loki/Prometheus/Kafka/Grafana). Four fixes were applied during
+verification (three test-side; one request-scoped log line in `AuthService`
+for AC3's log leg) and are recorded in the Reply; they are committed together
+with the Reply. The park-time implementation commit remains `538710b`;
+nothing has been pushed.
 
 **What is NOT done (next run picks these up, in order):**
 
-1. Verification evidence — run and record: integration suite
-   (`mvn -B -ntp test "-DexcludedGroups=" "-Dgroups=integration"`), the
-   brief's live probes (gateway→identity→Kafka round-trip trace in Tempo,
-   Prometheus targets up, Grafana dashboards incl. correlation-lookup,
-   `X-Correlation-Id`/traceId in logs), `helm template` touched charts.
-2. Append the raw output to `docs/briefs/P2.5-observability.md` § Reply
-   (currently an empty placeholder) and set its Status → `replied`.
-3. Supervisor re-runs the P2.5 gate independently, then Phase 3 — with the
-   F4b `spring-boot-flyway` follow-up brief **first** (learning needs its
-   migrations).
+1. Supervisor re-runs the P2.5 gate independently and records the verdict in
+   the brief's "Gate verdict" section (the Phase 2.5 box in § Phase status
+   stays unticked until then).
+2. Then Phase 3 — with the F4b `spring-boot-flyway` follow-up brief **first**
+   (learning needs its migrations).
 
-**How to resume:** the old Implementer subagent session
-`ses_d6b73bb92ffejYq56mADDLXMRQ` is NOT reliably resumable (four Task-tool
-resume attempts on 2026-12-20 each returned "Tool execution aborted").
-Start a fresh `implementer` task whose prompt is the brief plus this section,
-instructing it: the implementation is complete and committed — do NOT redo
-it; only run verification (fix anything red), write the Reply, fix the brief
-status, and commit.
-
-**Environment at park:** Docker Desktop running; compose stack up and healthy
-with `--profile full --profile monitoring`; Vault seeded (dev-root-token);
-MailHog :8025; gateway :8080; Prometheus :9090; Grafana :3000 (dev admin
+**Environment at verification time:** Docker Desktop running; compose stack
+up and healthy with `--profile full --profile monitoring` (21 containers; all
+six monitoring services healthy); Vault seeded (dev-root-token); MailHog
+:8025; gateway :8080; Prometheus :9090; Grafana :3000 (dev admin
 `admin`/`admin`, anonymous Viewer enabled); Loki :3100; Tempo :3200;
-identity host-internal. The phases 2.5–8 orchestration goal was stopped at
-the user's park request; resume orchestration from this section.
+identity host-internal. minikube is NOT running (AC8 was verified
+cluster-free). The phases 2.5–8 orchestration goal was stopped at the user's
+park request; resume orchestration from this section.
 
 ## Follow-ups (non-blocking, carried from phase gates)
 

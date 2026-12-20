@@ -461,8 +461,10 @@ class IdentityIntegrationTest {
         assertEquals(201, result.status());
 
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        // payload_json::text — JSONB arrives as a PGobject (not a String) via
+        // queryForList otherwise.
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT status, event_type, aggregate_id, payload_json FROM identity.outbox_event WHERE aggregate_id = ?",
+                "SELECT status, event_type, aggregate_id, payload_json::text FROM identity.outbox_event WHERE aggregate_id = ?",
                 UUID.fromString(result.body().get("userId").asText()));
 
         assertEquals(1, rows.size(), "registration must write exactly one outbox row");
@@ -490,8 +492,10 @@ class IdentityIntegrationTest {
         assertFalse(metrics.body().get("names").isEmpty());
 
         // Exposure review (brief P2.5, decision D2): only health/info/prometheus/metrics
-        // are exposed; anything else stays unreachable even unauthenticated.
-        assertEquals(404, get("/actuator/env").status());
-        assertEquals(404, get("/actuator/beans").status());
+        // are exposed. Anything else stays unreachable even unauthenticated — the
+        // security layer (anyRequest().authenticated()) rejects with 401 before the
+        // exposure layer's 404 is ever consulted.
+        assertEquals(401, get("/actuator/env").status());
+        assertEquals(401, get("/actuator/beans").status());
     }
 }

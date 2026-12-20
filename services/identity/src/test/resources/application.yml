@@ -56,6 +56,12 @@ leetcode150:
   services:
     user-rbac:
       base-url: http://localhost:1
+  events:
+    outbox:
+      # Mirrors the main application.yml (persistence topology): this test
+      # resource replaces it on the test classpath, so the outbox schema must
+      # be restated here or the writer falls back to "public".
+      schema: identity
   bootstrap-admin:
     email: root@leetcode150.test
     password: Test-Bootstrap-Admin-2026!

@@ -98,6 +98,9 @@ public class AuthService {
         // registration; the relay publishes it to Kafka afterwards.
         outboxEventWriter.write(UserRegisteredEvent.of(
                 user.getId(), email, request.displayName(), currentCorrelationId()));
+        // Request-scoped line (brief P2.5, D6): MDC carries correlationId +
+        // traceId, so the registration is findable in Loki/Tempo by correlation.
+        log.info("Registered user {}", user.getId());
         return new RegistrationResult(user.getId(), email);
     }
 
