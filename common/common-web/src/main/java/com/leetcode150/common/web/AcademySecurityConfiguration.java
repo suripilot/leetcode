@@ -20,10 +20,16 @@ import com.leetcode150.common.security.JwtGrantedAuthoritiesConverter;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class AcademySecurityConfiguration {
 
+    // /actuator/prometheus and /actuator/metrics are permitAll for in-cluster
+    // scraping (brief P2.5, decision D2); services are not routed through the
+    // gateway's public path and the k8s NetworkPolicy keeps them namespace-local.
     private static final List<String> ALWAYS_PERMITTED = List.of(
             "/actuator/health",
             "/actuator/health/**",
             "/actuator/info",
+            "/actuator/prometheus",
+            "/actuator/metrics",
+            "/actuator/metrics/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",

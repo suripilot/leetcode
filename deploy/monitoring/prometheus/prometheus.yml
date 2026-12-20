@@ -1,0 +1,43 @@
+# Prometheus scrape config (brief P2.5, D2/D4): file-based scraping of every
+# application service's /actuator/prometheus. Ports mirror
+# deploy/helm/*/values.yaml (service.port) and the compose healthchecks.
+#
+# Deliberately NOT targets:
+#  - config-server: carries no common-web dependency, so it exposes no
+#    Prometheus endpoint (out of the brief's scope boundaries).
+#  - execution-worker: runs with web-application-type=none (no HTTP port).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: leetcode150
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway:8080"]
+        labels:
+          service: gateway
+      - targets: ["identity:8081"]
+        labels:
+          service: identity
+      - targets: ["user-rbac:8082"]
+        labels:
+          service: user-rbac
+      - targets: ["learning:8083"]
+        labels:
+          service: learning
+      - targets: ["visualization:8084"]
+        labels:
+          service: visualization
+      - targets: ["execution:8085"]
+        labels:
+          service: execution
+      - targets: ["progress:8086"]
+        labels:
+          service: progress
+      - targets: ["notification:8087"]
+        labels:
+          service: notification
+      - targets: ["analytics:8088"]
+        labels:
+          service: analytics

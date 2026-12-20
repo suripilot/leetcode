@@ -1,9 +1,37 @@
 logging:
   level:
     com.leetcode150: INFO
+  # Structured ECS JSON console logs (brief P2.5, D6): every line carries the
+  # MDC entries — `correlationId` always, plus `traceId`/`spanId` while a
+  # trace is active (published by common-web's TracingMdcFilter).
+  structured:
+    format:
+      console: ecs
 
 management:
   endpoint:
     health:
       probes:
         enabled: true
+  endpoints:
+    web:
+      exposure:
+        # `prometheus` + `metrics` are scraped in-cluster (brief P2.5, D2);
+        # NetworkPolicy/k8s parity keeps them off the public path.
+        include: health,info,prometheus,metrics
+  tracing:
+    sampling:
+      # Dev-only: sample everything (brief P2.5, D2); production tuning is
+      # Phase 8. Feeds the parentbased trace-id-ratio sampler below.
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      # Default sampler; with probability 1.0 this is parentbased
+      # trace-id-ratio @ 1.0 (brief P2.5, D2).
+      sampler: PARENT_BASED_TRACE_ID_RATIO
+      export:
+        otlp:
+          # HTTP OTLP straight to the collector (Boot 4 property name; the
+          # brief's D2 Boot 3.x spelling was management.otlp.tracing.endpoint).
+          # The collector fans out to Tempo (brief P2.5, D2).
+          endpoint: http://otel-collector:4318/v1/traces

@@ -9,10 +9,14 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.leetcode150.common.events.OutboxEventWriter;
+import com.leetcode150.common.events.UserRegisteredEvent;
+import com.leetcode150.common.web.CorrelationIds;
 import com.leetcode150.identity.api.AuthResponse;
 import com.leetcode150.identity.api.LoginRequest;
 import com.leetcode150.identity.api.RefreshRequest;
@@ -41,6 +45,7 @@ public class AuthService {
     private final UserRoleClient userRoleClient;
     private final LockoutProperties lockoutProperties;
     private final JwtProperties jwtProperties;
+    private final OutboxEventWriter outboxEventWriter;
 
     AuthService(UserRepository userRepository,
                 CredentialRepository credentialRepository,
@@ -53,7 +58,8 @@ public class AuthService {
                 EmailSender emailSender,
                 UserRoleClient userRoleClient,
                 LockoutProperties lockoutProperties,
-                JwtProperties jwtProperties) {
+                JwtProperties jwtProperties,
+                OutboxEventWriter outboxEventWriter) {
         this.userRepository = userRepository;
         this.credentialRepository = credentialRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -66,6 +72,7 @@ public class AuthService {
         this.userRoleClient = userRoleClient;
         this.lockoutProperties = lockoutProperties;
         this.jwtProperties = jwtProperties;
+        this.outboxEventWriter = outboxEventWriter;
     }
 
     public RegistrationResult register(RegisterRequest request) {
@@ -87,7 +94,21 @@ public class AuthService {
         emailVerificationRepository.save(EmailVerificationEntity.of(
                 user.getId(), TokenService.sha256Hex(verificationToken), Instant.now().plus(VERIFICATION_TTL)));
         emailSender.sendVerificationEmail(email, user.getDisplayName(), verificationToken);
+        // Transactional outbox (brief P2.5): the event row commits with the
+        // registration; the relay publishes it to Kafka afterwards.
+        outboxEventWriter.write(UserRegisteredEvent.of(
+                user.getId(), email, request.displayName(), currentCorrelationId()));
         return new RegistrationResult(user.getId(), email);
+    }
+
+    /**
+     * Correlation ID of the inbound request when the MVC filters have captured one
+     * (see {@code CorrelationIdFilter}); a fresh ID keeps the event traceable when
+     * registration runs outside a request thread.
+     */
+    private String currentCorrelationId() {
+        String correlationId = MDC.get(CorrelationIds.MDC_KEY);
+        return (correlationId == null || correlationId.isBlank()) ? UUID.randomUUID().toString() : correlationId;
     }
 
     public AuthResponse login(LoginRequest request) {

@@ -13,8 +13,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.slf4j.MDC;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.leetcode150.common.events.DomainEvent;
+import com.leetcode150.common.events.OutboxEventWriter;
+import com.leetcode150.common.events.UserRegisteredEvent;
+import com.leetcode150.common.web.CorrelationIds;
 import com.leetcode150.identity.api.AuthResponse;
 import com.leetcode150.identity.api.LoginRequest;
 import com.leetcode150.identity.api.RefreshRequest;
@@ -30,6 +35,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -60,6 +67,7 @@ class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
     private EmailSender emailSender;
     private UserRoleClient userRoleClient;
+    private OutboxEventWriter outboxEventWriter;
     private JwtSigningKey signingKey;
     private AuthService authService;
 
@@ -74,6 +82,7 @@ class AuthServiceTest {
         passwordEncoder = mock(PasswordEncoder.class);
         emailSender = mock(EmailSender.class);
         userRoleClient = mock(UserRoleClient.class);
+        outboxEventWriter = mock(OutboxEventWriter.class);
 
         KeyPair keyPair = JwtSigningKey.generateRsaKeyPair();
         String encodedKey = JwtSigningKey.toBase64((RSAPrivateKey) keyPair.getPrivate());
@@ -88,7 +97,7 @@ class AuthServiceTest {
         authService = new AuthService(userRepository, credentialRepository, refreshTokenRepository,
                 emailVerificationRepository, loginAttemptRepository, refreshTokenStore,
                 passwordEncoder, tokenService, emailSender, userRoleClient,
-                new LockoutProperties(5, Duration.ofMinutes(15)), jwtProperties);
+                new LockoutProperties(5, Duration.ofMinutes(15)), jwtProperties, outboxEventWriter);
     }
 
     private UserEntity activeUser(UUID id) {
@@ -106,40 +115,70 @@ class AuthServiceTest {
     void registerAssignsRoleBeforePersistingUserAndSendsVerificationEmail() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwordEncoder.encode(PASSWORD)).thenReturn(PASSWORD_HASH);
+        MDC.put(CorrelationIds.MDC_KEY, "cid-register-test");
+        try {
+            RegistrationResult result = authService.register(
+                    new RegisterRequest("User@Example.com", "User", PASSWORD));
 
-        RegistrationResult result = authService.register(
-                new RegisterRequest("User@Example.com", "User", PASSWORD));
+            assertNotNull(result.userId());
+            assertEquals(EMAIL, result.email());
 
-        assertNotNull(result.userId());
-        assertEquals(EMAIL, result.email());
+            ArgumentCaptor<UserEntity> userCaptor = ArgumentCaptor.forClass(UserEntity.class);
+            ArgumentCaptor<CredentialEntity> credentialCaptor = ArgumentCaptor.forClass(CredentialEntity.class);
+            ArgumentCaptor<EmailVerificationEntity> verificationCaptor =
+                    ArgumentCaptor.forClass(EmailVerificationEntity.class);
+            ArgumentCaptor<String> tokenCaptor = ArgumentCaptor.forClass(String.class);
 
-        ArgumentCaptor<UserEntity> userCaptor = ArgumentCaptor.forClass(UserEntity.class);
-        ArgumentCaptor<CredentialEntity> credentialCaptor = ArgumentCaptor.forClass(CredentialEntity.class);
-        ArgumentCaptor<EmailVerificationEntity> verificationCaptor =
-                ArgumentCaptor.forClass(EmailVerificationEntity.class);
-        ArgumentCaptor<String> tokenCaptor = ArgumentCaptor.forClass(String.class);
+            InOrder inOrder = inOrder(userRoleClient, userRepository, credentialRepository,
+                    emailVerificationRepository, emailSender, outboxEventWriter);
+            inOrder.verify(userRoleClient).assignDefaultRole(result.userId());
+            inOrder.verify(userRepository).save(userCaptor.capture());
+            inOrder.verify(credentialRepository).save(credentialCaptor.capture());
+            inOrder.verify(emailVerificationRepository).save(verificationCaptor.capture());
+            inOrder.verify(emailSender).sendVerificationEmail(eq(EMAIL), eq("User"), tokenCaptor.capture());
 
-        InOrder inOrder = inOrder(userRoleClient, userRepository, credentialRepository,
-                emailVerificationRepository, emailSender);
-        inOrder.verify(userRoleClient).assignDefaultRole(result.userId());
-        inOrder.verify(userRepository).save(userCaptor.capture());
-        inOrder.verify(credentialRepository).save(credentialCaptor.capture());
-        inOrder.verify(emailVerificationRepository).save(verificationCaptor.capture());
-        inOrder.verify(emailSender).sendVerificationEmail(eq(EMAIL), eq("User"), tokenCaptor.capture());
+            UserEntity savedUser = userCaptor.getValue();
+            assertEquals(result.userId(), savedUser.getId());
+            assertEquals(UserStatus.PENDING_VERIFICATION, savedUser.getStatus());
 
-        UserEntity savedUser = userCaptor.getValue();
-        assertEquals(result.userId(), savedUser.getId());
-        assertEquals(UserStatus.PENDING_VERIFICATION, savedUser.getStatus());
+            CredentialEntity savedCredential = credentialCaptor.getValue();
+            assertEquals(result.userId(), savedCredential.getUserId());
+            assertEquals(PASSWORD_HASH, savedCredential.getPasswordHash());
 
-        CredentialEntity savedCredential = credentialCaptor.getValue();
-        assertEquals(result.userId(), savedCredential.getUserId());
-        assertEquals(PASSWORD_HASH, savedCredential.getPasswordHash());
+            EmailVerificationEntity savedVerification = verificationCaptor.getValue();
+            assertEquals(result.userId(), savedVerification.getUserId());
+            assertNotEquals(tokenCaptor.getValue(), savedVerification.getTokenHash());
+            assertEquals(TokenService.sha256Hex(tokenCaptor.getValue()), savedVerification.getTokenHash());
+            assertTrue(savedVerification.getConsumedAt() == null);
 
-        EmailVerificationEntity savedVerification = verificationCaptor.getValue();
-        assertEquals(result.userId(), savedVerification.getUserId());
-        assertNotEquals(tokenCaptor.getValue(), savedVerification.getTokenHash());
-        assertEquals(TokenService.sha256Hex(tokenCaptor.getValue()), savedVerification.getTokenHash());
-        assertTrue(savedVerification.getConsumedAt() == null);
+            ArgumentCaptor<DomainEvent> eventCaptor = ArgumentCaptor.forClass(DomainEvent.class);
+            inOrder.verify(outboxEventWriter).write(eventCaptor.capture());
+            DomainEvent event = eventCaptor.getValue();
+            assertInstanceOf(UserRegisteredEvent.class, event);
+            UserRegisteredEvent registered = (UserRegisteredEvent) event;
+            assertEquals(result.userId(), registered.userId());
+            assertEquals(EMAIL, registered.email());
+            assertEquals("User", registered.displayName());
+            assertEquals("cid-register-test", registered.correlationId());
+        }
+        finally {
+            MDC.remove(CorrelationIds.MDC_KEY);
+        }
+    }
+
+    @Test
+    void registerWritesOutboxEventWithFreshCorrelationIdWhenNoneInMdc() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(PASSWORD)).thenReturn(PASSWORD_HASH);
+        MDC.remove(CorrelationIds.MDC_KEY);
+
+        RegistrationResult result = authService.register(new RegisterRequest(EMAIL, "User", PASSWORD));
+
+        ArgumentCaptor<DomainEvent> eventCaptor = ArgumentCaptor.forClass(DomainEvent.class);
+        verify(outboxEventWriter).write(eventCaptor.capture());
+        UserRegisteredEvent registered = assertInstanceOf(UserRegisteredEvent.class, eventCaptor.getValue());
+        assertEquals(result.userId(), registered.userId());
+        assertFalse(registered.correlationId().isBlank());
     }
 
     @Test
@@ -153,6 +192,7 @@ class AuthServiceTest {
         verifyNoInteractions(userRoleClient);
         verify(userRepository, never()).save(any(UserEntity.class));
         verifyNoInteractions(emailSender);
+        verifyNoInteractions(outboxEventWriter);
     }
 
     @Test
@@ -167,6 +207,7 @@ class AuthServiceTest {
         assertEquals(AuthException.Kind.SERVICE_UNAVAILABLE, exception.getKind());
         verify(userRepository, never()).save(any(UserEntity.class));
         verifyNoInteractions(emailSender);
+        verifyNoInteractions(outboxEventWriter);
     }
 
     @Test

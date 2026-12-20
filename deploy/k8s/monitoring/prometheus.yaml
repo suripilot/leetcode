@@ -1,0 +1,138 @@
+# Prometheus (brief P2.5, D7): file-based scrape config works on minikube;
+# targets are the in-namespace service DNS names (same ports as
+# deploy/helm/*/values.yaml). Operator-based clusters: comment out the
+# ConfigMap scrape targets and use the ServiceMonitor snippet below instead.
+#
+# apiVersion: monitoring.coreos.com/v1
+# kind: ServiceMonitor
+# metadata:
+#   name: leetcode150
+#   namespace: leetcode150
+#   labels:
+#     app.kubernetes.io/part-of: leetcode150
+# spec:
+#   selector:
+#     matchLabels:
+#       app.kubernetes.io/part-of: leetcode150
+#   endpoints:
+#     - port: http
+#       path: /actuator/prometheus
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: leetcode150
+  labels:
+    app: prometheus
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: leetcode150
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    scrape_configs:
+      - job_name: leetcode150
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ["gateway:8080"]
+            labels:
+              service: gateway
+          - targets: ["identity:8081"]
+            labels:
+              service: identity
+          - targets: ["user-rbac:8082"]
+            labels:
+              service: user-rbac
+          - targets: ["learning:8083"]
+            labels:
+              service: learning
+          - targets: ["visualization:8084"]
+            labels:
+              service: visualization
+          - targets: ["execution:8085"]
+            labels:
+              service: execution
+          - targets: ["progress:8086"]
+            labels:
+              service: progress
+          - targets: ["notification:8087"]
+            labels:
+              service: notification
+          - targets: ["analytics:8088"]
+            labels:
+              service: analytics
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: leetcode150
+  labels:
+    app: prometheus
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: leetcode150
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.17.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=48h
+          ports:
+            - name: http
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        # Dev-parity storage: ephemeral TSDB (metrics are reproducible).
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: leetcode150
+  labels:
+    app: prometheus
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: leetcode150
+spec:
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http

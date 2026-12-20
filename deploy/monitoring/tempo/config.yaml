@@ -1,0 +1,22 @@
+# Tempo single-binary dev config (brief P2.5, D4): OTLP ingest on 4317/4318
+# (internal — the collector exports here, no host mapping for ingest), query
+# API on 3200, local filesystem storage.
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks

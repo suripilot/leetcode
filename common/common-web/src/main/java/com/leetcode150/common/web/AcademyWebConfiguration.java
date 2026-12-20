@@ -20,6 +20,23 @@ public class AcademyWebConfiguration implements WebMvcConfigurer {
         return registration;
     }
 
+    /**
+     * Runs after Boot's server observation filter ({@code HIGHEST_PRECEDENCE + 1}),
+     * which has already made the request's span current by then.
+     */
+    @Bean
+    public FilterRegistrationBean<TracingMdcFilter> tracingMdcFilterRegistration() {
+        FilterRegistrationBean<TracingMdcFilter> registration =
+                new FilterRegistrationBean<>(new TracingMdcFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+        return registration;
+    }
+
+    @Bean
+    public CorrelationSpanProcessor correlationSpanProcessor() {
+        return new CorrelationSpanProcessor();
+    }
+
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
         resolvers.add(new CurrentUserArgumentResolver());

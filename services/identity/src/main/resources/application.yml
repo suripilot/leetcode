@@ -44,6 +44,11 @@ leetcode150:
   services:
     user-rbac:
       base-url: ${USER_RBAC_URI:http://localhost:8082}
+  events:
+    outbox:
+      # Persistence topology (same schema Flyway migrates); the relay itself is
+      # enabled in config-repo/identity.yaml.
+      schema: identity
 
 management:
   endpoints:

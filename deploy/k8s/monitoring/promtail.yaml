@@ -1,0 +1,106 @@
+# Promtail (brief P2.5, D7): DaemonSet tailing container logs via the Docker
+# socket, labelling streams with the workload name. hostPath types are left
+# unchecked so scheduling never fails on nodes where the paths differ
+# (e.g. minikube's docker driver); a missing socket degrades log shipping
+# only. Same config file as compose
+# (deploy/monitoring/promtail/config.yaml), with the compose-service label
+# doubled as `container` for non-compose workloads.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: promtail-config
+  namespace: leetcode150
+  labels:
+    app: promtail
+    app.kubernetes.io/name: promtail
+    app.kubernetes.io/part-of: leetcode150
+data:
+  config.yaml: |
+    server:
+      http_listen_port: 9080
+      grpc_listen_port: 0
+
+    positions:
+      filename: /tmp/positions.yaml
+
+    clients:
+      - url: http://loki:3100/loki/api/v1/push
+
+    scrape_configs:
+      - job_name: docker
+        docker_sd_configs:
+          - host: unix:///var/run/docker.sock
+            refresh_interval: 10s
+        relabel_configs:
+          - source_labels: ["__meta_docker_container_label_com_docker_compose_service"]
+            target_label: compose_service
+          - source_labels: ["__meta_docker_container_label_io_kubernetes_container_name"]
+            target_label: container
+          - source_labels: ["__meta_docker_container_label_io_kubernetes_pod_name"]
+            target_label: pod
+          - source_labels: ["__meta_docker_container_log_path"]
+            target_label: __path__
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: promtail
+  namespace: leetcode150
+  labels:
+    app: promtail
+    app.kubernetes.io/name: promtail
+    app.kubernetes.io/part-of: leetcode150
+spec:
+  selector:
+    matchLabels:
+      app: promtail
+  template:
+    metadata:
+      labels:
+        app: promtail
+    spec:
+      containers:
+        - name: promtail
+          image: grafana/promtail:3.6.11
+          imagePullPolicy: IfNotPresent
+          args:
+            - -config.file=/etc/promtail/config.yaml
+          ports:
+            - name: http
+              containerPort: 9080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: config
+              mountPath: /etc/promtail
+              readOnly: true
+            - name: docker-containers
+              mountPath: /var/lib/docker/containers
+              readOnly: true
+            - name: docker-sock
+              mountPath: /var/run/docker.sock
+              readOnly: true
+            - name: positions
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: promtail-config
+        - name: docker-containers
+          hostPath:
+            path: /var/lib/docker/containers
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+        - name: positions
+          emptyDir: {}

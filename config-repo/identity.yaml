@@ -12,3 +12,17 @@ leetcode150:
     refresh-token-ttl: 30d
   mail:
     from: no-reply@leetcode150.dev
+  events:
+    outbox:
+      # Transactional-outbox relay (brief P2.5, D3): polls identity.outbox_event
+      # (schema is set in the service's application.yml — persistence topology)
+      # and publishes to Kafka with explicit W3C traceparent injection.
+      enabled: true
+      topic: user-events
+
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer

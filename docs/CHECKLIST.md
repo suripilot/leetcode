@@ -39,8 +39,14 @@ Every feature/phase must tick these boxes before it counts as done.
       identity the bootstrap-admin keys); the JWT signing key pair lives
       under the separate `secret/identity-jwt` path, auto-bootstrapped by
       identity in dev (ADR-007)
+- [x] Observability config added (P2.5, all non-secret): `config-repo/application.yaml`
+      (ECS structured logs, actuator exposure `health,info,prometheus,metrics`,
+      dev sampling 1.0, OTLP endpoint under the Boot 4 property names — ADR-008 §1)
+      and `config-repo/identity.yaml` (outbox relay enablement + `user-events`
+      topic, Kafka producer bootstrap/serializers). No new Vault keys; Grafana
+      dev admin creds are env-only (`.env.example`, RUNBOOK precedent)
 - [x] `application.yml` defaults work with `docker compose up` — full stack
-      verified healthy (15 containers)
+      verified healthy (15 containers; +6 more with the `monitoring` profile)
 
 ## Delivery
 
@@ -52,9 +58,12 @@ Every feature/phase must tick these boxes before it counts as done.
 - [x] CI workflows pass — CI + Release runs green on `master`; images pushed to
       `docker.io/gallantsuri1/<module>` (tags `latest` + `sha-<commit>`)
 - [x] `docs/RUNBOOK.md` updated if operator-facing behavior changed — minikube
-      deploy steps + Docker Hub CI/CD sections added
-- [x] Deviations from the plan recorded as an ADR in `docs/adr/` — ADR-001..007
-      (ADR-006: Docker Hub registry switch)
+      deploy steps + Docker Hub CI/CD sections + P2.5 monitoring stack section
+      (profile commands, ports, query recipes, k8s parity)
+- [x] Deviations from the plan recorded as an ADR in `docs/adr/` — ADR-001..008
+      (ADR-006: Docker Hub registry switch; ADR-008: observability baseline
+      adaptations — Boot 4 OTel properties, Tempo host port, async relay trace
+      boundary, scrape exclusions)
 
 ## Phase Gate Checklist (Supervisor runs per phase)
 
@@ -86,7 +95,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | Brief | Phase | Status | File |
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
-| P2.5 | 2.5 — Observability | in-progress 2026-12-20 — uncommitted WIP in working tree; see § Current resume point | `docs/briefs/P2.5-observability.md` |
+| P2.5 | 2.5 — Observability | in-progress (parked 2026-12-20) — implementation complete, unit suite green at park; verification reply + gate pending; see § Current resume point | `docs/briefs/P2.5-observability.md` |
 
 ## Phase status
 
@@ -105,10 +114,13 @@ Phase order, gates, and sequencing dependencies:
       **Gate 2026-12-20: PASS-WITH-FINDINGS** (verdict + findings F1–F6 in
       `docs/briefs/P2-identity-rbac.md` § Gate verdict)
 - [ ] Phase 2.5 — Observability: OTel tracing/metrics in common libs
-      (all services inherit); traceparent through Kafka; monitoring stack
-      (OTel collector, Prometheus, Grafana, Loki, Tempo) in compose + k8s.
-      **In progress — paused 2026-12-20 mid-implementation; all code/config
-      written but uncommitted; see § Current resume point**
+      (all services inherit); transactional outbox relay with explicit W3C
+      `traceparent` injection through Kafka; monitoring stack (OTel collector,
+      Prometheus, Grafana, Loki, Promtail, Tempo) under the additive compose
+      `monitoring` profile + k8s parity manifests; deviations in ADR-008.
+      **Parked 2026-12-20: implementation complete and committed in a
+      compilable, unit-green state; verification reply + gate pending —
+      see § Current resume point**
 - [ ] Phase 3 — Learning + Visualization: problem/category/detail APIs
       serving the seeded 150 catalog; Two Sum rich content (sections A–I)
       as versioned JSON; visualization step-schema + API
@@ -128,67 +140,44 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, stopped mid-Phase 2.5 at user request)
+## Current resume point (2026-12-20, parked mid-P2.5 at user request)
 
-Committed on `master` (local only — nothing pushed):
+Phase 2.5 (observability) implementation is **complete but parked**. Parked
+state verified at park time: `mvn -B -ntp test-compile` BUILD SUCCESS and the
+full unit suite green (89 tests, `mvn -B -ntp test`); compose stack up and
+healthy with `full` + `monitoring` profiles (15 + 6 containers). The park
+commit on `master` (local only, nothing pushed) contains this CHECKLIST
+update, the P2.5 brief status fix, ADR-008, the RUNBOOK monitoring section,
+all implementation code/tests, `deploy/monitoring/**`, `deploy/k8s/monitoring/`,
+the compose `monitoring` profile, `.env.example`, and config-repo changes.
 
-- `5e3632a` Phase 2 implementation · `faf59ae` Phase 2 gate verdict
-  (PASS-WITH-FINDINGS) · `83e6d3f` workflow-asset tracking · `a2cbbac` P2.5
-  brief issued.
+**What is NOT done (next run picks these up, in order):**
 
-**Uncommitted WIP (~34 files, `git status`):** Phase 2.5 implementation by
-Implementer subagent session `ses_d6b73bb92ffejYq56mADDLXMRQ`; compile was
-green at last check:
+1. Verification evidence — run and record: integration suite
+   (`mvn -B -ntp test "-DexcludedGroups=" "-Dgroups=integration"`), the
+   brief's live probes (gateway→identity→Kafka round-trip trace in Tempo,
+   Prometheus targets up, Grafana dashboards incl. correlation-lookup,
+   `X-Correlation-Id`/traceId in logs), `helm template` touched charts.
+2. Append the raw output to `docs/briefs/P2.5-observability.md` § Reply
+   (currently an empty placeholder) and set its Status → `replied`.
+3. Supervisor re-runs the P2.5 gate independently, then Phase 3 — with the
+   F4b `spring-boot-flyway` follow-up brief **first** (learning needs its
+   migrations).
 
-- `common/common-events`: transactional outbox relay — `OutboxEventWriter`,
-  `OutboxRelay` (SmartLifecycle, `FOR UPDATE SKIP LOCKED` batch claims,
-  per-row CLIENT producer span with W3C `traceparent` injection, PUBLISHED/
-  FAILED marking, Micrometer counters), `OutboxRelayProperties`,
-  configurations + unit and Testcontainers (Postgres + Kafka) tests.
-- `common/common-web`: `CorrelationSpanProcessor`, `TracingMdcFilter`
-  (traceId/spanId → MDC), actuator metrics paths permitted in security
-  config, OTel test SDK + tests.
-- `services/identity`: outbox wiring — `AuthService.register()` writes
-  `UserRegisteredEvent` with the MDC correlation id; `AuthServiceTest` +
-  integration-test updates.
-- `services/gateway`: `GatewayCorrelationSpanProcessor` +
-  `GatewayObservabilityConfiguration` + test.
-- `deploy/monitoring/**` (otel-collector, prometheus, grafana dashboards +
-  provisioning — `platform-overview`, `correlation-lookup`, loki, promtail,
-  tempo), `deploy/k8s/monitoring/`, compose `monitoring` profile,
-  `.env.example`, `config-repo/application.yaml` + `identity.yaml` (ECS
-  logging, sampling 1.0, OTLP endpoint, relay enablement/topic),
-  `deploy/k8s/networkpolicy.yaml`.
-- Monitoring images pinned & pulled: otel-collector-contrib 0.167.0,
-  prometheus v3.17.0, grafana 13.4.0, loki/promtail 3.6.11, tempo 3.1.2.
+**How to resume:** the old Implementer subagent session
+`ses_d6b73bb92ffejYq56mADDLXMRQ` is NOT reliably resumable (four Task-tool
+resume attempts on 2026-12-20 each returned "Tool execution aborted").
+Start a fresh `implementer` task whose prompt is the brief plus this section,
+instructing it: the implementation is complete and committed — do NOT redo
+it; only run verification (fix anything red), write the Reply, fix the brief
+status, and commit.
 
-**Remaining steps to close P2.5** (per `docs/briefs/P2.5-observability.md`):
-
-1. Full verification: `mvn -B -ntp test`; integration suite; compose up with
-   `full` + `monitoring` profiles and every brief probe (gateway→identity→
-   Kafka round-trip trace in Tempo, Prometheus targets up, Grafana dashboards
-   render, correlation/trace IDs in logs/traces); `helm template` touched
-   charts. Fix anything red before replying.
-2. File `docs/adr/ADR-008` only for a real deviation from brief/plan;
-   otherwise record binding decisions in the reply.
-3. Update `docs/RUNBOOK.md` (monitoring profile, ports, operator flows) +
-   this CHECKLIST; append raw output to the brief's `## Reply`;
-   Status → `replied`.
-4. Commit locally (never push); leave the stack up and healthy with both
-   profiles. Then the Supervisor re-runs the P2.5 gate independently.
-
-**How to resume:** prefer resuming Implementer subagent session
-`ses_d6b73bb92ffejYq56mADDLXMRQ` via the Task tool (its context is preserved).
-Three resume attempts on 2026-12-20 each returned "Tool execution aborted" —
-if it fails again, start a fresh `implementer` task whose prompt is the brief
-plus this section, instructing it to verify the existing tree compiles and
-tests pass first instead of redoing written work. Do not rewrite the WIP.
-
-**Environment at pause:** Docker Desktop running; compose `full` stack up
-(15 containers healthy; `monitoring` profile not yet started); Vault seeded
-(dev-root-token); MailHog :8025; gateway :8080; identity host-internal.
-The phases 2.5–8 orchestration goal was reported blocked at this pause;
-resume orchestration from this section (P2.5 close-out first).
+**Environment at park:** Docker Desktop running; compose stack up and healthy
+with `--profile full --profile monitoring`; Vault seeded (dev-root-token);
+MailHog :8025; gateway :8080; Prometheus :9090; Grafana :3000 (dev admin
+`admin`/`admin`, anonymous Viewer enabled); Loki :3100; Tempo :3200;
+identity host-internal. The phases 2.5–8 orchestration goal was stopped at
+the user's park request; resume orchestration from this section.
 
 ## Follow-ups (non-blocking, carried from phase gates)
 

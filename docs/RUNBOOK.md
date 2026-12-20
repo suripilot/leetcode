@@ -34,7 +34,9 @@ docker compose up -d --build
 ```
 
 Compose profiles are additive only; there is no "minimal" profile (see
-[ADR-001](adr/ADR-001-compose-profiles.md)).
+[ADR-001](adr/ADR-001-compose-profiles.md)). The observability stack runs
+under a further additive `monitoring` profile — see
+[Monitoring stack](#monitoring-stack-additive-monitoring-profile).
 
 ## Verify
 
@@ -54,6 +56,78 @@ in `.env`). Per-service secrets live under `secret/<service-name>` in KV v2,
 seeded by the `vault-init` one-shot container.
 
 MailHog UI: http://localhost:8025
+
+## Monitoring stack (additive `monitoring` profile)
+
+Brief P2.5 added the observability stack behind a further additive profile
+(ADR-001 model): without `--profile monitoring`, the default and `full`
+invocations start **nothing new**; with it, six containers come up healthy.
+
+```sh
+cd deploy
+docker compose --profile full --profile monitoring up -d --build
+docker compose --profile full --profile monitoring ps   # six healthy containers
+```
+
+| Component      | Image                                      | Host port            | Role |
+|----------------|--------------------------------------------|----------------------|------|
+| OTel Collector| `otel/opentelemetry-collector-contrib:0.167.0` | 4317 (gRPC), 4318 (HTTP) | receives OTLP traces from every service; exports to `tempo:4317` internally |
+| Prometheus     | `prom/prometheus:v3.17.0`                  | 9090                 | file-based scrape of `/actuator/prometheus` (gateway + 8 application services = 9 targets; `config-server` and `execution-worker` are excluded — ADR-008 §4) |
+| Grafana        | `grafana/grafana:13.4.0`                   | 3000                 | provisioned datasources (Prometheus/Tempo/Loki) + two dashboards |
+| Loki           | `grafana/loki:3.6.11`                      | 3100                 | log store |
+| Promtail       | `grafana/promtail:3.6.11`                  | — (internal)         | ships Docker container logs to Loki, labelled `compose_service` |
+| Tempo          | `grafana/tempo:3.1.2`                      | 3200                 | trace store; the host port is dev-only so the brief's verification commands work from the host (ADR-008 §2) |
+
+Config files live under `deploy/monitoring/**` (collector, prometheus, loki,
+promtail, tempo, grafana provisioning + dashboards). Image tags are pinned;
+the shell-less images (collector, loki, tempo) use binary `--version`
+healthchecks.
+
+Grafana dev credentials: `admin` / `admin` by default — override via
+`GRAFANA_SECURITY_ADMIN_USER` / `GRAFANA_SECURITY_ADMIN_PASSWORD` in `.env`
+(same dev-only precedent as the bootstrap admin above; never present in
+production values). Anonymous **Viewer** access is enabled for dev so
+unauthenticated probes (`/api/health`, `/api/search`) work; keep Grafana
+bound to localhost in anything shared.
+
+### Operator verification recipes
+
+```sh
+# Metrics scraped (Prometheus targets; every service target health "up"):
+curl.exe -s http://localhost:9090/api/v1/targets
+
+# A service's metrics endpoint (services are host-internal; run from inside):
+docker compose exec -T identity wget -qO- http://localhost:8081/actuator/prometheus
+
+# Traces: find a recent gateway trace, then fetch it by id (AC3/AC5 —
+# the trace JSON carries a correlation.id span attribute):
+curl.exe -s -G "http://localhost:3200/search" --data-urlencode "limit=5" --data-urlencode "q={resource.service.name=`"gateway`"}"
+curl.exe -s "http://localhost:3200/api/traces/<traceId>"
+
+# Logs by correlation id (Loki; Promtail labels every line with compose_service):
+curl.exe -s -G "http://localhost:3100/loki/api/v1/query_range" --data-urlencode "query={compose_service=`"identity`"} |~ `"<correlation-id>`"" --data-urlencode "limit=5"
+
+# Kafka round trip: raw records + headers on user-events (traceparent leg):
+docker compose exec -T kafka kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic user-events --from-beginning --max-messages 3 --property print.headers=true
+```
+
+Grafana UI: http://localhost:3000 — dashboards *Platform overview* (HTTP
+rate, JVM heap, outbox published/failed, `up`) and *Correlation lookup*
+(paste a correlation id; logs panel links each line's `traceId` into Tempo).
+
+### k8s parity
+
+`deploy/k8s/monitoring/` carries the same stack (namespace `leetcode150`:
+collector + prometheus + loki + promtail DaemonSet + tempo + grafana, with
+ConfigMap-provisioned datasources/dashboards embedded in the Grafana
+manifest) and `deploy/k8s/networkpolicy.yaml` allows Prometheus scraping,
+OTLP ingest to the collector, Grafana UI access, and collector/Grafana →
+Tempo/Loki — `default-deny-ingress` stays intact.
+
+```sh
+kubectl apply -f deploy/k8s/monitoring/
+kubectl apply -f deploy/k8s/networkpolicy.yaml
+```
 
 ## Auth (identity & user-rbac)
 
@@ -106,8 +180,9 @@ rule. Login fails closed (503) when user-rbac is unreachable.
 ## Stop / reset
 
 ```sh
-docker compose --profile full down          # stop
-docker compose --profile full down -v       # stop and drop volumes (wipes DBs)
+docker compose --profile full down                          # stop
+docker compose --profile full --profile monitoring down     # stop incl. observability
+docker compose --profile full down -v                       # stop and drop volumes (wipes DBs)
 ```
 
 ## Configuration flow

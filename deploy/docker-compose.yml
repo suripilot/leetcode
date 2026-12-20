@@ -308,7 +308,131 @@ services:
     ports:
       - "${MAILHOG_UI_PORT:-8025}:8025"
 
+  # --- Monitoring stack (brief P2.5, D4/D5 — additive `monitoring` profile,
+  # ADR-001 model): without `--profile monitoring` nothing below starts.
+  # Config files live under deploy/monitoring/**; image tags are pinned and
+  # were pull-verified before wiring. ---
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "${OTEL_COLLECTOR_OTLP_GRPC_PORT:-4317}:4317"
+      - "${OTEL_COLLECTOR_OTLP_HTTP_PORT:-4318}:4318"
+    healthcheck:
+      # The scratch-based image ships no shell or HTTP client, so the binary
+      # version probe (exit 0, verified) is the only in-container signal;
+      # pipeline readiness is verified host-side per docs/RUNBOOK.md.
+      test: ["CMD", "/otelcol-contrib", "--version"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/healthy || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    profiles: ["monitoring"]
+    environment:
+      # Dev-only credentials (brief D5): override via .env, never in prod.
+      # Anonymous Viewer access keeps the D5 verification curls unauthenticated.
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_SECURITY_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+      tempo:
+        condition: service_started
+
+  loki:
+    image: grafana/loki:3.6.11
+    profiles: ["monitoring"]
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./monitoring/loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "${LOKI_PORT:-3100}:3100"
+    healthcheck:
+      # No shell in the image (verified): binary version probe; real
+      # readiness (/ready) is verified host-side per docs/RUNBOOK.md.
+      test: ["CMD", "/usr/bin/loki", "-version"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  promtail:
+    image: grafana/promtail:3.6.11
+    profiles: ["monitoring"]
+    command: ["-config.file=/etc/promtail/config.yaml"]
+    volumes:
+      - ./monitoring/promtail/config.yaml:/etc/promtail/config.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep promtail"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      loki:
+        condition: service_started
+
+  tempo:
+    image: grafana/tempo:3.1.2
+    profiles: ["monitoring"]
+    command: ["-config.file=/etc/tempo/config.yaml"]
+    volumes:
+      - ./monitoring/tempo/config.yaml:/etc/tempo/config.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      # D4 says "no host port" for ingest; the query API port is mapped
+      # because the brief's AC3/AC5 verification commands query
+      # localhost:3200 from the host (see ADR-008). Ingest stays internal
+      # (collector → tempo:4317).
+      - "${TEMPO_PORT:-3200}:3200"
+    healthcheck:
+      # No shell in the image (verified): binary version probe; real
+      # readiness (/ready) is verified host-side per docs/RUNBOOK.md.
+      test: ["CMD", "/tempo", "--version"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
 volumes:
   postgres-data:
   redis-data:
   kafka-data:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+  tempo-data:

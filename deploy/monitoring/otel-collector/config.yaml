@@ -1,0 +1,36 @@
+# OTel Collector (brief P2.5, D2/D4): receives OTLP from every service and
+# the gateway (HTTP 4318 / gRPC 4317, host-mapped in compose) and exports
+# traces to Tempo. Prometheus scrapes the services' actuator endpoints
+# directly — there is no metrics push gateway in this stack.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+extensions:
+  # Used by the k8s readiness/liveness probes (deploy/k8s/monitoring);
+  # the scratch-based compose image has no shell, so its healthcheck is a
+  # binary version probe instead (see docker-compose.yml).
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+processors:
+  batch:
+    timeout: 1s
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo]

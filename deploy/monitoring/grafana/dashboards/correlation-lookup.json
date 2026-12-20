@@ -1,0 +1,68 @@
+{
+  "uid": "leetcode150-correlation-lookup",
+  "title": "LeetCode150 — Correlation lookup",
+  "description": "Find every log line of one request by correlationId, then jump into the trace in Tempo (brief P2.5, D5/D6).",
+  "tags": ["leetcode150", "phase-2.5"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "",
+  "editable": true,
+  "time": { "from": "now-15m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "correlation_id",
+        "type": "textbox",
+        "label": "correlationId",
+        "query": "",
+        "options": [],
+        "current": { "text": "", "value": "" },
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "Log lines for correlationId (all services)",
+      "description": "ECS JSON lines are parsed (| json), so correlationId / traceId / spanId become derived fields on each row.",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 14, "w": 24, "x": 0, "y": 0 },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "showLabels": false
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{compose_service=~\".+\"} |~ \"$correlation_id\" | json"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open trace in Tempo",
+          "url": "http://localhost:3200/api/traces/${traceId}",
+          "targetBlank": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "How to use",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 14 },
+      "options": {
+        "mode": "markdown",
+        "content": "### Correlation lookup workflow (brief P2.5, D5/D6)\n\n1. Type an `X-Correlation-Id` value (e.g. `p25-audit-001`) into the variable box above — every log line emitted while that request was processed matches, across all services.\n2. The logs panel parses the ECS JSON (`| json`): `correlationId`, `traceId` and `spanId` appear as derived fields on each row.\n3. Use **Open trace in Tempo** on a row (or copy its `traceId`) to fetch the trace JSON at `http://localhost:3200/api/traces/<traceId>`. The `correlation.id` span attribute equals the header you sent.\n4. For the visual trace graph: Grafana → Explore → Tempo datasource.\n\nThe Kafka leg: the outbox relay's producer span carries the same `correlation.id` attribute and injects a W3C `traceparent` header onto `user-events` (at-least-once; Phase 6 consumers dedupe by `eventId`)."
+      }
+    }
+  ]
+}

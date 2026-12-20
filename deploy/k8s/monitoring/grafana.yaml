@@ -1,0 +1,355 @@
+# Grafana (brief P2.5, D5/D7): provisioned datasources + both dashboards,
+# embedded so the directory applies standalone. Content mirrors
+# deploy/monitoring/grafana/** (compose stack). Dev-only credentials and
+# anonymous Viewer access follow the RUNBOOK dev precedent (postgres/vault
+# literal defaults; Phase 8 rotates them for production).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: leetcode150
+  labels:
+    app: grafana
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: leetcode150
+data:
+  monitoring.yaml: |
+    apiVersion: 1
+
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus:9090
+        isDefault: true
+        jsonData:
+          timeInterval: 15s
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://tempo:3200
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki:3100
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-provider
+  namespace: leetcode150
+  labels:
+    app: grafana
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: leetcode150
+data:
+  platform.yaml: |
+    apiVersion: 1
+
+    providers:
+      - name: leetcode150
+        folder: LeetCode150
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 30
+        options:
+          path: /var/lib/grafana/dashboards
+          foldersFromFilesStructure: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: leetcode150
+  labels:
+    app: grafana
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: leetcode150
+data:
+  platform-overview.json: |
+    {
+      "uid": "leetcode150-platform-overview",
+      "title": "LeetCode150 — Platform overview",
+      "description": "Per-service JVM/HTTP/Kafka-producer metrics from Prometheus (brief P2.5, D5).",
+      "tags": ["leetcode150", "phase-2.5"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "editable": true,
+      "graphTooltip": 1,
+      "time": { "from": "now-1h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "HTTP request rate by service (5m)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1 }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "expr": "sum by (service) (rate(http_server_requests_seconds_count[5m]))",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "JVM heap used by service",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1 }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom", "showLegend": true, "calcs": ["lastNotNull"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "expr": "sum by (service) (jvm_memory_used_bytes{area=\"heap\"})",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Outbox relay events (5m rate)",
+          "description": "leetcode150.outbox.events.published / .failed counters from the common-events relay (identity is the only producer in Phase 2.5).",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1 }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "expr": "sum by (service) (rate(leetcode150_outbox_events_published_total[5m]))",
+              "legendFormat": "published {{service}}"
+            },
+            {
+              "refId": "B",
+              "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "expr": "sum by (service) (rate(leetcode150_outbox_events_failed_total[5m]))",
+              "legendFormat": "failed {{service}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Scrape target health (up)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "min": 0,
+              "max": 1,
+              "custom": { "drawStyle": "line", "fillOpacity": 30, "lineWidth": 1, "stroke": { "mode": "fixed" } }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom", "showLegend": true, "calcs": ["lastNotNull"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "expr": "up",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        }
+      ]
+    }
+  correlation-lookup.json: |
+    {
+      "uid": "leetcode150-correlation-lookup",
+      "title": "LeetCode150 — Correlation lookup",
+      "description": "Find every log line of one request by correlationId, then jump into the trace in Tempo (brief P2.5, D5/D6).",
+      "tags": ["leetcode150", "phase-2.5"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "",
+      "editable": true,
+      "time": { "from": "now-15m", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "correlation_id",
+            "type": "textbox",
+            "label": "correlationId",
+            "query": "",
+            "options": [],
+            "current": { "text": "", "value": "" },
+            "skipUrlSync": false
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "logs",
+          "title": "Log lines for correlationId (all services)",
+          "description": "ECS JSON lines are parsed (| json), so correlationId / traceId / spanId become derived fields on each row.",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "gridPos": { "h": 14, "w": 24, "x": 0, "y": 0 },
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "sortOrder": "Descending",
+            "dedupStrategy": "none",
+            "enableLogDetails": true,
+            "showLabels": false
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "loki", "uid": "loki" },
+              "expr": "{compose_service=~\".+\"} |~ \"$correlation_id\" | json"
+            }
+          ],
+          "links": [
+            {
+              "title": "Open trace in Tempo",
+              "url": "http://localhost:3200/api/traces/${traceId}",
+              "targetBlank": true
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "text",
+          "title": "How to use",
+          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 14 },
+          "options": {
+            "mode": "markdown",
+            "content": "### Correlation lookup workflow (brief P2.5, D5/D6)\n\n1. Type an `X-Correlation-Id` value (e.g. `p25-audit-001`) into the variable box above — every log line emitted while that request was processed matches, across all services.\n2. The logs panel parses the ECS JSON (`| json`): `correlationId`, `traceId` and `spanId` appear as derived fields on each row.\n3. Use **Open trace in Tempo** on a row (or copy its `traceId`) to fetch the trace JSON at `http://localhost:3200/api/traces/<traceId>`. The `correlation.id` span attribute equals the header you sent.\n4. For the visual trace graph: Grafana → Explore → Tempo datasource.\n\nThe Kafka leg: the outbox relay's producer span carries the same `correlation.id` attribute and injects a W3C `traceparent` header onto `user-events` (at-least-once; Phase 6 consumers dedupe by `eventId`)."
+          }
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: leetcode150
+  labels:
+    app: grafana
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: leetcode150
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.4.0
+          imagePullPolicy: IfNotPresent
+          env:
+            # Dev-only (RUNBOOK precedent); Phase 8 replaces with a Secret.
+            - name: GF_SECURITY_ADMIN_USER
+              value: admin
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              value: admin
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: Viewer
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+            - name: dashboards-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+        - name: dashboards-provider
+          configMap:
+            name: grafana-dashboards-provider
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: leetcode150
+  labels:
+    app: grafana
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: leetcode150
+spec:
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

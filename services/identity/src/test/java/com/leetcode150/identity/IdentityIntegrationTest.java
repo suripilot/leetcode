@@ -25,13 +25,17 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -181,7 +185,12 @@ class IdentityIntegrationTest {
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("spring.cloud.vault.uri", () -> "http://localhost:" + vaultPort);
         registry.add("leetcode150.services.user-rbac.base-url", () -> "http://localhost:" + rbacPort);
+        // Mirrors config-repo/application.yaml, which tests do not load.
+        registry.add("management.endpoints.web.exposure.include", () -> "health,info,prometheus,metrics");
     }
+
+    @Autowired
+    private DataSource dataSource;
 
     @TestConfiguration
     static class CapturingMailConfiguration {
@@ -438,5 +447,51 @@ class IdentityIntegrationTest {
         List<String> roles = new ArrayList<>();
         result.body().get("roles").forEach(node -> roles.add(node.asText()));
         assertTrue(roles.contains("SUPER_ADMIN"), "bootstrap admin should hold SUPER_ADMIN, got " + roles);
+    }
+
+    @Test
+    void registerWritesUserRegisteredOutboxRowInSameTransaction() throws Exception {
+        String email = uniqueEmail("outbox");
+        HttpResult result = send(HttpRequest
+                .newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/register"))
+                .header("Content-Type", "application/json")
+                .header("X-Correlation-Id", "cid-integration-outbox")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        JSON.writeValueAsString(new RegisterRequest(email, "Test User", PASSWORD)))));
+        assertEquals(201, result.status());
+
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT status, event_type, aggregate_id, payload_json FROM identity.outbox_event WHERE aggregate_id = ?",
+                UUID.fromString(result.body().get("userId").asText()));
+
+        assertEquals(1, rows.size(), "registration must write exactly one outbox row");
+        Map<String, Object> row = rows.get(0);
+        assertEquals("PENDING", row.get("status"));
+        assertEquals("user.registered", row.get("event_type"));
+        JsonNode payload = JSON.readTree((String) row.get("payload_json"));
+        assertEquals(email, payload.get("email").asText());
+        assertEquals(result.body().get("userId").asText(), payload.get("userId").asText());
+        assertEquals("cid-integration-outbox", payload.get("correlationId").asText());
+    }
+
+    @Test
+    void actuatorMetricsEndpointsAreScrapeableAndOtherEndpointsStayClosed() throws Exception {
+        HttpResponse<String> prometheus = http.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, prometheus.statusCode());
+        assertTrue(prometheus.body().contains("jvm_memory_used_bytes"),
+                "prometheus scrape should expose JVM metrics");
+
+        HttpResult metrics = get("/actuator/metrics");
+        assertEquals(200, metrics.status());
+        assertFalse(metrics.body().get("names").isEmpty());
+
+        // Exposure review (brief P2.5, decision D2): only health/info/prometheus/metrics
+        // are exposed; anything else stays unreachable even unauthenticated.
+        assertEquals(404, get("/actuator/env").status());
+        assertEquals(404, get("/actuator/beans").status());
     }
 }
