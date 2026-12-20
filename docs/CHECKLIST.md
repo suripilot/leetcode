@@ -86,6 +86,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | Brief | Phase | Status | File |
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
+| P2.5 | 2.5 — Observability | issued 2026-12-20 | `docs/briefs/P2.5-observability.md` |
 
 ## Phase status
 
