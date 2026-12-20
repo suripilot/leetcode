@@ -152,7 +152,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P4 split — P4a Implementer running)
+## Current resume point (2026-12-20 — P4a parked, gate pending; P4b queued)
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
 audit complete; **ADR-010 accepted at issuance** (execution gets
@@ -210,11 +210,13 @@ live probes + independent re-runs + verdict (P4a brief § revision 2).
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **Phase 4 implementation** — Implementer session on the P4 brief
-   (execution service + worker + sandbox image; progress consumer +
-   bookmarks/notes; learning internal judging endpoint). Gate after the
-   Reply.
-2. Carried follow-ups F1–F3, F5, F7–F13 — all non-blocking (see below).
+1. **P4a interim gate** — per the PARK STATE above (stack rebuild,
+   `ldb_execution` + Vault re-seed, live probes, preflight fail-fast,
+   independent re-runs, F12 spot re-run, verdict, push).
+2. **P4b implementation + gate** — fresh Implementer session on
+   `docs/briefs/P4b-progress.md`; gate after the Reply; then record the
+   Phase 4 verdict in the umbrella brief (`docs/briefs/P4-execution-progress.md`).
+3. Carried follow-ups F1–F3, F5, F7–F13 — all non-blocking (see below).
 
 **Environment at resume time:** Docker Desktop running; compose stack up and
 healthy with `--profile full --profile monitoring` (21 containers); learning
