@@ -85,6 +85,10 @@ revised brief — not negotiation.
   graded on its phase-specific gate instead.
 - **Delivery:** compose + `helm template` healthy; CI green; CHECKLIST and
   RUNBOOK updated in the same commit as the work; deviations ADR'd.
+- **Migrations:** any phase whose services own Flyway migrations: replay
+  every migration file against a throwaway Postgres (fresh schemas,
+  `ON_ERROR_STOP=1`) before the verdict — standing since P3-0 / ADR-009
+  (follow-up F12).
 
 ## Delegation briefs
 
@@ -96,7 +100,7 @@ appended to the same file under `## Reply`. Lifecycle:
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
-| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | replied (**escalated**) 2026-12-20 — deps + learning test landed; fresh-DB sweep found two broken migrations (learning V2, visualization V1); ADR-009 Proposed; revised brief needed before any SQL edit | `docs/briefs/P3-0-flyway-autoconfig.md` |
+| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | revised (**Revision 1**) 2026-12-20 — deps + learning test landed (`60ce8dc`, local); ADR-009 **accepted** after Supervisor verification (11-file sweep: 9 clean + exactly 2 defects; fixes proven); two one-token SQL fixes approved; implementation continuing | `docs/briefs/P3-0-flyway-autoconfig.md` |
 
 ## Phase status
 
@@ -140,7 +144,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P2.5 gate PASSED — P3-0 escalated)
+## Current resume point (2026-12-20, P2.5 gate PASSED — P3-0 Revision 1 issued)
 
 P2.5 gate: **PASS-WITH-FINDINGS** (2026-12-20). The Supervisor independently
 re-ran both suites (89 unit + 27 integration, BUILD SUCCESS), every live probe
@@ -152,15 +156,16 @@ the verdict commit (CI verification per the F6 precedent).
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **P3-0 (replied/escalated 2026-12-20):** Flyway autoconfiguration fix for
-   the five dormant services — closes F4b;
+1. **P3-0 (Revision 1 issued 2026-12-20):** Flyway autoconfiguration fix
+   for the five dormant services — closes F4b;
    `docs/briefs/P3-0-flyway-autoconfig.md`. Deps + learning test landed
-   (committed); the fresh-DB migration sweep found two broken migrations
-   (learning V2 ambiguous `id`; visualization V1 malformed UUID) — the
-   brief's stop clause triggered, no SQL was edited. **Supervisor decision
-   needed:** revised brief approving the two proven one-line fixes
-   (ADR-009, Proposed); then the remaining AC2/AC3/AC4 and F4b closure
-   complete.
+   (`60ce8dc`, local-only); the fresh-DB sweep found two broken
+   migrations (learning V2 ambiguous `id`; visualization V1 malformed
+   UUID). **ADR-009 accepted** after Supervisor verification (full-repo
+   11-file sweep: 9 clean + exactly those 2 defects; both one-token
+   fixes proven on fresh `postgres:17-alpine`). Revision 1 approves
+   exactly those two SQL edits; Implementer completes: fixes, four
+   remaining test trees, AC2/AC3/AC4, RUNBOOK line — then the P3-0 gate.
 2. Then **Phase 3** — the P3 brief (Learning + Visualization) is drafted and
    staged in the Supervisor's temp area (`brief-P3-draft.md`); it issues only
    after the P3-0 gate passes (learning's migrations must apply first).
@@ -194,10 +199,11 @@ From the Phase 2 gate (details + evidence in `docs/briefs/P2-identity-rbac.md`
   split autoconfiguration): Flyway will never run for them. Small follow-up
   brief required **before Phase 3** (learning needs its migrations).
   **Update (P3-0, 2026-12-20):** root cause confirmed; `spring-boot-flyway`
-  added to all five poms (committed). F4b stays **open**: the fresh-DB
-  migration sweep found two broken migrations (learning V2, visualization
-  V1), so the catalog seed still does not apply. Awaiting revised brief
-  (ADR-009, Proposed).
+  added to all five poms (committed `60ce8dc`). F4b stays **open**: the
+  fresh-DB migration sweep found two broken migrations (learning V2,
+  visualization V1), so the catalog seed still does not apply. ADR-009
+  **accepted** 2026-12-20 (Revision 1 approves the two one-token fixes);
+  F4b closes when the P3-0 gate verifies the live proof.
 - **F5** — gateway routing still has no contract tests (standing since Phase 1).
 - **F6** — commit `5e3632a` is local-only (push withheld); verify CI green on
   push. Resolved 2026-12-20: pushed; CI + Release green on `master`.
@@ -218,3 +224,8 @@ From the Phase 2.5 gate (details + evidence in
   Dependency-hygiene follow-up.
 - **F11** — `deploy/k8s/` has no `kustomization.yaml` (plain manifests);
   structural checks need a synthesized kustomization. Minor ops follow-up.
+- **F12** — process (from ADR-009 § Consequences, accepted 2026-12-20):
+  both P3-0 migration defects were invisible because no phase ever
+  replayed the files against a fresh DB. Standing rule instituted the
+  same day (Phase Gate Checklist "Migrations" bullet); closed at
+  registration — carried here for visibility only.

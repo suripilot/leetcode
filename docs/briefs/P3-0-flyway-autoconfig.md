@@ -2,13 +2,67 @@
 
 - Phase: 3 prerequisite (slice P3-0) — closes CHECKLIST follow-up **F4b**
 - Issued: 2026-12-20 by Supervisor
-- Status: replied (escalated — revised brief required; ADR-009 Proposed)
+- Status: revised (Revision 1 issued 2026-12-20 — ADR-009 accepted; two
+  SQL fixes approved; implementation continuing)
 
 Gate: the standing Phase Gate Checklist in `docs/CHECKLIST.md`. The phase-specific
 criterion is the F4b finding itself (`docs/briefs/P2-identity-rbac.md` § Gate
 verdict): Flyway must actually run for `learning`, `visualization`,
 `notification`, `progress`, `analytics` — Phase 3 cannot start without learning's
 migrations (incl. the catalog seed) being applicable.
+
+## Revision 1 (2026-12-20, Supervisor) — SQL fixes approved
+
+**ADR-009 is ACCEPTED** (status flipped in the ADR; § Supervisor
+verification records the independent evidence: full-repo 11-file sweep —
+9 clean + exactly the two defects; both fixes proven against fresh
+`postgres:17-alpine`; strict UUID scan bounds Finding 2; replacement
+tokens unique). The Implementer's escalation handling was correct and
+complete: stop clause honored, no silent SQL edits, ADR drafted, evidence
+pasted.
+
+**Authorized — exactly two edits, nothing else:**
+
+1. `services/learning/src/main/resources/db/migration/V2__catalog_seed.sql`
+   line 187: `SELECT id, t.id FROM learning.problem p CROSS JOIN learning.topic t`
+   → `SELECT p.id, t.id FROM learning.problem p CROSS JOIN learning.topic t`
+   (token occurs exactly once in the file — verified).
+2. `services/visualization/src/main/resources/db/migration/V1__visualization_baseline.sql`
+   line 11: `'00000000-0000-0000-0000-00000101'` →
+   `'00000000-0000-0000-0000-000000000101'`.
+
+The Constraints clause "no SQL edits — escalate instead" is superseded for
+exactly these two edits; any other SQL edit still triggers the stop
+clause. The "7 of 9" tally in the Reply text is a wording error (its own
+table lists 8 files; the repo has 11 — 9 clean + these 2 failures); the
+completion pass re-runs the full sweep on the fixed files (expect 11/11
+clean) per F12.
+
+**Complete the brief in one pass (remaining work):**
+
+- The two SQL fixes above.
+- Four remaining integration tests (visualization, notification,
+  progress, analytics) per D3: Testcontainers `postgres:17-alpine`,
+  `@Tag("integration")`, no `@Autowired` (F1 lesson), test
+  `application.yml` isolation like learning's; the five poms already
+  carry the BOM-managed Testcontainers deps (commit `60ce8dc`).
+- AC2: full integration suite green — expect 32 (27 pre-existing + 5
+  new); learning's test must now pass.
+- AC3: live proof — `docker compose ... up -d --build` the five
+  services, then: Flyway "Successfully applied" lines in each
+  container's logs; psql probes — learning DB: 150 problems / 23
+  categories / 2 topics / 2 `problem_topic` links; visualization DB: 1
+  primitive with the padded UUID; the other three DBs: baseline tables +
+  `flyway_schema_history` with `success = true` rows; stack back to 21
+  healthy containers.
+- AC4: hygiene grep re-run; CHECKLIST updated in the same commit (P3-0
+  row, resume point, F4b annotated fix-landed/AC3-proven — formal
+  closure happens at the gate verdict, not here); RUNBOOK line added
+  (now truthful after the fixes).
+- Reply: append a "Revision 1 completion" section with raw evidence;
+  brief Status → `replied`.
+- Commit locally (message style `fix: ...`); **no push** (Supervisor
+  pushes at gate). Do not tick phase boxes; do not write a verdict.
 
 ## Verified current state (Supervisor audit, 2026-12-20 — trust these facts)
 

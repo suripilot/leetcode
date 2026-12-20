@@ -2,10 +2,12 @@
 
 ## Status
 
-Proposed (2026-12-20) — drafted by the Implementer per brief P3-0's
-Definition of Done ("if one arises: ADR — next free number ADR-009");
-acceptance is the Supervisor's. A revised P3-0 brief is required before any
-SQL edit (brief constraint: "no SQL edits — escalate instead").
+Accepted (2026-12-20) by the Supervisor after independent verification
+(§ Supervisor verification below). Drafted by the Implementer per brief
+P3-0's Definition of Done ("if one arises: ADR — next free number
+ADR-009"). The two fixes are approved via brief P3-0 Revision 1
+(2026-12-20); the brief's no-SQL-edit constraint is lifted for exactly
+those two edits and nothing else.
 
 ## Context
 
@@ -65,7 +67,7 @@ round-trip) and to insert the seed row.
 `learning` V1/V3, `notification` V1, `progress` V1/V2, `analytics` V1 all
 apply cleanly against a fresh DB.
 
-## Decision (proposed)
+## Decision (accepted)
 
 Approve **exactly two one-line SQL fixes** via a revised P3-0 brief:
 
@@ -103,3 +105,29 @@ line, and F4b closure.
   files were never exercised against a fresh DB. A verification step that
   replays all migrations on an ephemeral Postgres before any phase gate that
   depends on them would have caught both defects earlier.
+
+## Supervisor verification (2026-12-20)
+
+Independently reproduced before acceptance (throwaway `postgres:17-alpine`,
+fresh schemas per service, `psql -v ON_ERROR_STOP=1`, files replayed in
+version order):
+
+- **Full-repo sweep — all 11 migration files** (the Implementer's table
+  covers the 8 dormant-service files; the "7 of 9" tally in the ADR/Reply
+  text matches neither that table nor the repo — non-blocking wording
+  error, substance confirmed). Result: **9 clean, exactly 2 failures** —
+  learning V2 (`column reference "id" is ambiguous`, line 187) and
+  visualization V1 (`invalid input syntax for type uuid`, literal line 11).
+  identity V1/V2 and user-rbac V1, not in the ADR's table, also verified
+  clean.
+- **Scope bounds:** strict UUID validation across all repo SQL found
+  exactly one malformed literal (visualization V1:11); the replacement
+  token `SELECT id, t.id FROM` occurs exactly once in learning V2.
+- **Fix proof:** learning V1 → V2(fixed) → V3 on a fresh schema: all
+  exit 0; counts 23 categories | 150 problems | 2 topics | 2
+  `problem_topic` links (two-sum → array + hash-table); outbox table
+  present. visualization V1 (fixed): exit 0, `INSERT 0 1`, padded UUID
+  round-trips.
+- **Process note accepted:** any brief or gate that depends on migrations
+  must include a fresh-DB replay step. Registered as follow-up **F12**
+  (closed at registration) and added to the standing Phase Gate Checklist.
