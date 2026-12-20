@@ -2,7 +2,7 @@
 
 - Phase: 3 prerequisite (slice P3-0) — closes CHECKLIST follow-up **F4b**
 - Issued: 2026-12-20 by Supervisor
-- Status: issued
+- Status: replied (escalated — revised brief required; ADR-009 Proposed)
 
 Gate: the standing Phase Gate Checklist in `docs/CHECKLIST.md`. The phase-specific
 criterion is the F4b finding itself (`docs/briefs/P2-identity-rbac.md` § Gate
@@ -157,4 +157,252 @@ with all pasted verification output.
 
 ## Reply
 
-(Append below: summary, evidence per AC, deviations + ADR refs, follow-ups.)
+**Escalated — a revised brief is required (ADR-009, Proposed). Stopped per the
+brief's own stop clause; no SQL was edited.** (Implementer, 2026-12-20)
+
+### Summary
+
+- **Done + verified:** `spring-boot-flyway` added to all five poms (D1
+  placement, BOM-managed, zero versions); `dependency:tree` resolves it at
+  4.2.1 in all five modules; full-reactor unit suite green (89 tests, BUILD
+  SUCCESS). The learning D3 regression test was written (new `src/test` tree,
+  Testcontainers Postgres 17, tagged `integration`) — and it immediately
+  earned its keep: it caught **two migrations that fail deterministically on
+  any fresh DB**.
+- **Stop clause triggered:** "if a migration fails against a fresh DB, STOP
+  and escalate — do not edit SQL." Before writing the four remaining tests,
+  every migration file was replayed against a throwaway `postgres:17-alpine`
+  (fresh DBs, empty schemas, `psql -v ON_ERROR_STOP=1`). 7 of 9 files apply
+  cleanly; **learning V2** and **visualization V1** fail (details + proven
+  one-token fixes below). Deviation recorded as **ADR-009 (Proposed)**.
+  AC2/AC3/AC4 cannot complete until the Supervisor approves the SQL fixes.
+- **Live stack deliberately untouched:** no `--build` was run. Rebuilding now
+  would crash-loop learning + visualization (Flyway failure fails context
+  startup). The 21 running containers are unchanged (pre-fix images); the
+  five DBs remain empty (baseline probe below).
+
+### Evidence per AC
+
+**AC1 — MET.**
+
+- All five poms: `spring-boot-flyway` inserted immediately after `flyway-core`
+  (identity:45-48 placement), no `<version>`. Representative diff (the other
+  four poms are identical):
+
+```diff
+--- a/services/learning/pom.xml
++++ b/services/learning/pom.xml
+@@ -38,6 +38,10 @@
+       <groupId>org.flywaydb</groupId>
+       <artifactId>flyway-core</artifactId>
+     </dependency>
++    <dependency>
++      <groupId>org.springframework.boot</groupId>
++      <artifactId>spring-boot-flyway</artifactId>
++    </dependency>
+     <dependency>
+       <groupId>org.flywaydb</groupId>
+       <artifactId>flyway-database-postgresql</artifactId>
+```
+
+- `mvn -B -ntp dependency:tree "-Dincludes=org.springframework.boot:spring-boot-flyway"`
+  (exit 0) — BOM-managed 4.2.1 in all seven declaring modules (the five new
+  plus pre-existing identity/user-rbac):
+
+```text
+identity      -> [INFO] \- org.springframework.boot:spring-boot-flyway:jar:4.2.1:compile
+user-rbac     -> [INFO] \- org.springframework.boot:spring-boot-flyway:jar:4.2.1:compile
+learning      -> [INFO] \- org.springframework.boot:spring-boot-flyway:jar:4.2.1:compile
+visualization -> [INFO] \- org.springframework.boot:spring-boot-flyway:jar:4.2.1:compile
+progress      -> [INFO] \- org.springframework.boot:spring-boot-flyway:jar:4.2.1:compile
+notification  -> [INFO] \- org.springframework.boot:spring-boot-flyway:jar:4.2.1:compile
+analytics     -> [INFO] \- org.springframework.boot:spring-boot-flyway:jar:4.2.1:compile
+```
+
+- `mvn -B -ntp test` (exit 0, BUILD SUCCESS, all 16 reactor modules) — 89 unit
+  tests, 0 failures (same count as the P2.5 gate; no regressions):
+
+```text
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+**AC2 — BLOCKED (this is the escalation).**
+`mvn -B -ntp test "-DexcludedGroups=" "-Dgroups=integration"` (exit 1):
+
+- Existing suites green: common-events 2/2, identity 13/13, user-rbac 12/12
+  (27 total — identical to the P2.5 gate re-run).
+- The new `LearningMigrationIntegrationTest` errors — **not a test defect**:
+  Flyway autoconfiguration now demonstrably works (`FlywayAutoConfiguration
+  $FlywayConfiguration` → `flywayInitializer` bean ran; history table created;
+  V1 applied), then `V2__catalog_seed.sql` fails:
+
+```text
+[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0 <<< FAILURE!
+        -- in com.leetcode150.learning.LearningMigrationIntegrationTest
+2026-12-20T14:42:13.583-06:00  INFO 24688 --- [learning] [main] o.f.core.FlywayExecutor
+  : Database: jdbc:postgresql://localhost:65192/ldb_learning?loggerLevel=OFF (PostgreSQL 17.12)
+2026-12-20T14:42:13.637-06:00  INFO 24688 --- [learning] [main] JdbcTableSchemaHistory
+  : Creating Schema History table "learning"."flyway_schema_history" ...
+2026-12-20T14:42:13.711-06:00  INFO 24688 --- [learning] [main] DbMigrate
+  : Migrating schema "learning" to version "1 - learning baseline"
+2026-12-20T14:42:13.769-06:00  INFO 24688 --- [learning] [main] DbMigrate
+  : Migrating schema "learning" to version "2 - catalog seed"
+2026-12-20T14:42:13.842-06:00  WARN 24688 --- [learning] [main] ConfigServletWebServerApplicationContext
+  : Exception encountered during context initialization - cancelling refresh
+  attempt: ... Error creating bean with name 'flywayInitializer' defined in
+  class path resource [org/springframework/boot/flyway/autoconfigure/
+  FlywayAutoConfiguration$FlywayConfiguration.class]: Failed to execute
+  script V2__catalog_seed.sql
+Caused by: org.postgresql.util.PSQLException: ERROR: column reference "id" is ambiguous
+  Position: 67
+```
+
+- Reactor: `Service :: Learning FAILURE [7.738 s]`; visualization, execution,
+  progress, notification, analytics SKIPPED (halt on first failure).
+- The four remaining test trees were **not** created — stop clause; writing
+  them now would only reproduce the same class of failure (visualization V1
+  is also defective) without the Supervisor's decision.
+
+**AC3 — NOT ATTEMPTED (deliberate, per the stop clause).** Rebuilding the five
+services would produce images in which Flyway runs on startup and fails in
+learning (V2) and visualization (V1) → context-startup failure → containers
+crash-loop. The stop rule outranks the live proof; AC3 is re-run under the
+revised brief after the SQL fixes. Baseline state preserved and probed:
+
+```text
+# before-state probe (running compose stack, postgres container):
+ldb_learning : 0 tables
+ldb_visualization : 0 tables
+ldb_notification : 0 tables
+ldb_progress : 0 tables
+ldb_analytics : 0 tables
+```
+
+Stack state: 21 containers running/healthy (full + monitoring profiles),
+untouched by this slice.
+
+**AC4 — PARTIAL.**
+
+- Hygiene: `git grep -niE "TODO|FIXME|placeholder" -- services` → **no
+  matches** (exit 1).
+- `docs/CHECKLIST.md` updated **in the same commit**: P3-0 tracker row →
+  replied (escalated); resume point updated; F4b entry annotated (root cause
+  confirmed, deps committed — but F4b stays **open** until the catalog seed
+  actually applies, i.e. until AC3 passes).
+- `docs/RUNBOOK.md` line **deferred**: "the five services' schemas are
+  Flyway-managed and migrate on startup" would be false on the live stack
+  until the fixes land. To be added under the revised brief.
+- This Reply appended; brief Status set to `replied (escalated)`.
+
+### Migration sweep (escalation core)
+
+Method: throwaway `postgres:17-alpine` container; fresh `ldb_<service>`
+databases with empty schemas; every migration file replayed in version order
+via `psql -U postgres -d <db> -v ON_ERROR_STOP=1 -f <file>`; container
+removed after evidence capture. Scratch artifacts only — repo untouched.
+
+```text
+learning V1__learning_baseline.sql           exit 0  (clean)
+learning V2__catalog_seed.sql                exit 3  (FAILS - defect 1)
+learning V3__outbox_events.sql               exit 0  (clean)
+visualization V1__visualization_baseline.sql exit 3  (FAILS - defect 2)
+notification V1__notification_baseline.sql   exit 0  (clean)
+progress V1__progress_baseline.sql           exit 0  (clean)
+progress V2__outbox_events.sql               exit 0  (clean)
+analytics V1__analytics_baseline.sql         exit 0  (clean)
+```
+
+**Defect 1 — `services/learning/.../V2__catalog_seed.sql:186-187`.** The
+`problem_topic` seed reads `SELECT id, t.id FROM learning.problem p CROSS JOIN
+learning.topic t WHERE ...` — the unqualified `id` is ambiguous because both
+CROSS JOINed tables have an `id` column. Deterministic on every fresh DB:
+
+```text
+INSERT 0 23     (categories)
+INSERT 0 150    (problems)
+INSERT 0 2      (topics)
+psql:.../V2__catalog_seed.sql:187: ERROR:  column reference "id" is ambiguous
+LINE 2: SELECT id, t.id FROM learning.problem p CROSS JOIN learning....
+```
+
+Proven fix (one token): qualify as `SELECT p.id, t.id` —
+
+```text
+INSERT 0 2                       (fixed statement re-run)
+problems=150
+categories=23
+topics=2
+problem_topic=2
+```
+
+— exactly the official plan figures the D3 test asserts.
+
+**Defect 2 — `services/visualization/.../V1__visualization_baseline.sql:11`.**
+The seed row's UUID literal `00000000-0000-0000-0000-00000101` has an
+8-hex-digit final group (UUID requires 12):
+
+```text
+CREATE TABLE
+psql:.../V1__visualization_baseline.sql:14: ERROR:  invalid input syntax for type uuid:
+  "00000000-0000-0000-0000-00000101"
+```
+
+Proven fix: pad the final group to `00000000-0000-0000-0000-000000000101` —
+
+```text
+ padded_uuid_ok
+--------------------------------------
+ 00000000-0000-0000-0000-000000000101
+(1 row)
+INSERT 0 1
+ primitives
+------------
+          1
+```
+
+Both defects were invisible until now because Flyway never ran against these
+databases (F4b). Neither database has any Flyway history to repair, so D2's
+plain migrate-from-zero remains correct once the SQL is fixed.
+
+### Deviations
+
+1. **Brief audit fact corrected:** "The five poms already carry
+   `spring-boot-starter-test` / Testcontainers deps" — they did **not**; each
+   carried only `spring-boot-starter-test`. Added
+   `org.testcontainers:testcontainers-junit-jupiter` +
+   `testcontainers-postgresql` (test scope, **no version** — root Testcontainers
+   BOM 2.0.5), mirroring identity/user-rbac. Required by D3; no pinning.
+2. **Stop clause triggered** (two fresh-DB migration failures) → escalation
+   instead of SQL edits; recorded as **ADR-009 (Proposed)** — the brief's DoD
+   reserves exactly this number for deviations arising here. ADR acceptance
+   is the Supervisor's; no ADR was accepted unilaterally.
+3. The new test avoids finding F1's pattern: no `@Autowired` field injection —
+   the database is queried with plain JDBC against the same Testcontainers
+   instance the application booted on.
+
+### What the Supervisor must decide
+
+Issue a revised P3-0 brief approving **exactly** the two one-token SQL fixes
+from ADR-009 (qualify `p.id` in learning V2; pad the UUID literal in
+visualization V1). The Implementer then completes in one pass: the two SQL
+fixes, the four remaining test trees, full AC2, AC3 live proof (`--build` +
+Flyway logs + psql probes), the RUNBOOK line, hygiene re-run, and F4b closure.
+
+### Proposed follow-up (not in this diff)
+
+Add an ephemeral-DB migration replay (every service's migrations against a
+throwaway Postgres) to CI or the gate checklist — both defects would have
+been caught before any brief was written (see ADR-009 § Consequences).
+
+### Commit
+
+Local only (**not pushed**), single commit containing: the five pom edits, the
+learning `src/test` tree (test class + test `application.yml`), ADR-009, this
+Reply + status change, and the CHECKLIST updates.

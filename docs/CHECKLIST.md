@@ -96,7 +96,7 @@ appended to the same file under `## Reply`. Lifecycle:
 |-------|-------|--------|------|
 | P2 | 2 — Identity & RBAC | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F1–F6 in the brief's "Gate verdict" section | `docs/briefs/P2-identity-rbac.md` |
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
-| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | issued 2026-12-20 | `docs/briefs/P3-0-flyway-autoconfig.md` |
+| P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | replied (**escalated**) 2026-12-20 — deps + learning test landed; fresh-DB sweep found two broken migrations (learning V2, visualization V1); ADR-009 Proposed; revised brief needed before any SQL edit | `docs/briefs/P3-0-flyway-autoconfig.md` |
 
 ## Phase status
 
@@ -140,7 +140,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20, P2.5 gate PASSED — P3-0 issued)
+## Current resume point (2026-12-20, P2.5 gate PASSED — P3-0 escalated)
 
 P2.5 gate: **PASS-WITH-FINDINGS** (2026-12-20). The Supervisor independently
 re-ran both suites (89 unit + 27 integration, BUILD SUCCESS), every live probe
@@ -152,9 +152,15 @@ the verdict commit (CI verification per the F6 precedent).
 
 **What is NOT done (next run picks these up, in order):**
 
-1. **P3-0 (issued 2026-12-20):** Flyway autoconfiguration fix for the five
-   dormant services — closes F4b; `docs/briefs/P3-0-flyway-autoconfig.md`.
-   Implementer working; gate pending.
+1. **P3-0 (replied/escalated 2026-12-20):** Flyway autoconfiguration fix for
+   the five dormant services — closes F4b;
+   `docs/briefs/P3-0-flyway-autoconfig.md`. Deps + learning test landed
+   (committed); the fresh-DB migration sweep found two broken migrations
+   (learning V2 ambiguous `id`; visualization V1 malformed UUID) — the
+   brief's stop clause triggered, no SQL was edited. **Supervisor decision
+   needed:** revised brief approving the two proven one-line fixes
+   (ADR-009, Proposed); then the remaining AC2/AC3/AC4 and F4b closure
+   complete.
 2. Then **Phase 3** — the P3 brief (Learning + Visualization) is drafted and
    staged in the Supervisor's temp area (`brief-P3-draft.md`); it issues only
    after the P3-0 gate passes (learning's migrations must apply first).
@@ -187,6 +193,11 @@ From the Phase 2 gate (details + evidence in `docs/briefs/P2-identity-rbac.md`
   `analytics` poms declare `flyway-core` without `spring-boot-flyway` (Boot 4
   split autoconfiguration): Flyway will never run for them. Small follow-up
   brief required **before Phase 3** (learning needs its migrations).
+  **Update (P3-0, 2026-12-20):** root cause confirmed; `spring-boot-flyway`
+  added to all five poms (committed). F4b stays **open**: the fresh-DB
+  migration sweep found two broken migrations (learning V2, visualization
+  V1), so the catalog seed still does not apply. Awaiting revised brief
+  (ADR-009, Proposed).
 - **F5** — gateway routing still has no contract tests (standing since Phase 1).
 - **F6** — commit `5e3632a` is local-only (push withheld); verify CI green on
   push. Resolved 2026-12-20: pushed; CI + Release green on `master`.
