@@ -28,6 +28,7 @@ export type SectionId =
   | 'visualization'
   | 'approaches'
   | 'trace'
+  | 'workspace'
   | 'testCases'
   | 'complexity'
   | 'knowledgeChecks'
@@ -93,12 +94,17 @@ export const LEARNING_MODES: LearningModeOption[] = [
 
 export const DEFAULT_MODE: LearningMode = 'guided'
 
-/** Baseline order: A explanation, B visualization, C/D approaches, E trace, G tests, H complexity, I checks. */
+/**
+ * Baseline order: A explanation, B visualization, C/D approaches, E trace,
+ * F workspace, G tests, H complexity, I checks. The `workspace` entry is the
+ * P5-u3 extension (deliverable 5): section F sits between trace and testCases.
+ */
 const BASE_ORDER: SectionId[] = [
   'explanation',
   'visualization',
   'approaches',
   'trace',
+  'workspace',
   'testCases',
   'complexity',
   'knowledgeChecks',
@@ -140,20 +146,23 @@ export const MODE_MAPPINGS: Record<LearningMode, ModeMapping> = {
     approaches: { collapsed: true },
   }),
 
-  // Revision: explanation + complexity + checks prominent; trace + visualization collapsed.
+  // Revision: explanation + complexity + checks prominent; trace + visualization + workspace collapsed.
   revision: resolveMapping(BASE_ORDER, {
     explanation: { emphasized: true },
     complexity: { emphasized: true },
     knowledgeChecks: { emphasized: true },
     trace: { collapsed: true },
     visualization: { collapsed: true },
+    workspace: { collapsed: true },
   }),
 
-  // Interview: hints hidden, checks hidden, approaches behind reveal, visualization available.
+  // Interview: hints hidden (including the workspace hints panel), checks hidden,
+  // approaches behind reveal, visualization available, workspace visible.
   interview: resolveMapping(BASE_ORDER, {
     explanation: { hintsVisible: false },
     approaches: { collapsed: true },
     knowledgeChecks: { visible: false },
+    workspace: { hintsVisible: false },
   }),
 
   // Challenge: checks first; hints hidden; approaches hidden; the rest collapsed.
@@ -163,6 +172,7 @@ export const MODE_MAPPINGS: Record<LearningMode, ModeMapping> = {
     visualization: { collapsed: true },
     approaches: { visible: false },
     trace: { collapsed: true },
+    workspace: { collapsed: true, hintsVisible: false },
     testCases: { collapsed: true },
     complexity: { collapsed: true },
   }),
@@ -173,6 +183,7 @@ export const MODE_MAPPINGS: Record<LearningMode, ModeMapping> = {
     explanation: { collapsed: true },
     approaches: { collapsed: true },
     trace: { collapsed: true },
+    workspace: { collapsed: true },
     testCases: { collapsed: true },
     complexity: { collapsed: true },
     knowledgeChecks: { collapsed: true },

@@ -22,6 +22,7 @@ const ALL_SECTIONS: SectionId[] = [
   'visualization',
   'approaches',
   'trace',
+  'workspace',
   'testCases',
   'complexity',
   'knowledgeChecks',
@@ -50,6 +51,9 @@ describe('mode switcher mapping (the required table)', () => {
     }
     expect(mapping.sections.explanation.hintsVisible).toBe(true)
     expect(mapping.sections.explanation.hintsExpanded).toBe(true)
+    // Section F (P5-u3a): visible in Guided, hints panel on.
+    expect(mapping.sections.workspace.visible).toBe(true)
+    expect(mapping.sections.workspace.hintsVisible).toBe(true)
   })
 
   it('Practice: explanation + approaches collapsed behind reveals; viz + checks open', () => {
@@ -58,18 +62,22 @@ describe('mode switcher mapping (the required table)', () => {
     expect(mapping.sections.approaches.collapsed).toBe(true)
     expect(mapping.sections.visualization.collapsed).toBe(false)
     expect(mapping.sections.knowledgeChecks.collapsed).toBe(false)
+    // Section F: visible + open in Practice.
+    expect(mapping.sections.workspace.visible).toBe(true)
+    expect(mapping.sections.workspace.collapsed).toBe(false)
     for (const id of ALL_SECTIONS) {
       expect(mapping.sections[id].visible).toBe(true)
     }
   })
 
-  it('Revision: explanation + complexity + checks prominent; trace + visualization collapsed', () => {
+  it('Revision: explanation + complexity + checks prominent; trace + visualization + workspace collapsed', () => {
     const mapping = MODE_MAPPINGS.revision
     expect(mapping.sections.explanation.emphasized).toBe(true)
     expect(mapping.sections.complexity.emphasized).toBe(true)
     expect(mapping.sections.knowledgeChecks.emphasized).toBe(true)
     expect(mapping.sections.trace.collapsed).toBe(true)
     expect(mapping.sections.visualization.collapsed).toBe(true)
+    expect(mapping.sections.workspace.collapsed).toBe(true)
   })
 
   it('Interview: hints hidden, checks hidden, approaches behind reveal, visualization available', () => {
@@ -80,6 +88,10 @@ describe('mode switcher mapping (the required table)', () => {
     expect(mapping.sections.approaches.collapsed).toBe(true)
     expect(mapping.sections.visualization.visible).toBe(true)
     expect(mapping.sections.visualization.collapsed).toBe(false)
+    // Section F: visible, but the hints panel is hidden with the mode's hints.
+    expect(mapping.sections.workspace.visible).toBe(true)
+    expect(mapping.sections.workspace.collapsed).toBe(false)
+    expect(mapping.sections.workspace.hintsVisible).toBe(false)
   })
 
   it('Challenge: checks FIRST, hints hidden, approaches hidden, the rest collapsed', () => {
@@ -91,6 +103,8 @@ describe('mode switcher mapping (the required table)', () => {
     expect(mapping.sections.approaches.visible).toBe(false)
     expect(mapping.sections.visualization.collapsed).toBe(true)
     expect(mapping.sections.trace.collapsed).toBe(true)
+    expect(mapping.sections.workspace.collapsed).toBe(true)
+    expect(mapping.sections.workspace.hintsVisible).toBe(false)
     expect(mapping.sections.testCases.collapsed).toBe(true)
     expect(mapping.sections.complexity.collapsed).toBe(true)
   })
@@ -99,6 +113,7 @@ describe('mode switcher mapping (the required table)', () => {
     const mapping = MODE_MAPPINGS.visual
     expect(mapping.order[0]).toBe('visualization')
     expect(mapping.sections.visualization.emphasized).toBe(true)
+    expect(mapping.sections.workspace.collapsed).toBe(true)
     for (const id of ALL_SECTIONS) {
       if (id !== 'visualization') {
         expect(mapping.sections[id].collapsed).toBe(true)
@@ -114,6 +129,7 @@ describe('mode switcher mapping (the required table)', () => {
     const visualOpen = sectionOpenStateFor('visual')
     expect(visualOpen.visualization).toBe(true)
     expect(visualOpen.explanation).toBe(false)
+    expect(visualOpen.workspace).toBe(false)
     expect(visualOpen.knowledgeChecks).toBe(false)
   })
 

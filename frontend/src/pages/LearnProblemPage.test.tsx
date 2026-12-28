@@ -10,6 +10,19 @@ import { jsonResponse, problemResponse } from '../test/helpers'
 import { renderWithQuery } from '../test/harness'
 
 /**
+ * jsdom cannot run Monaco (S3): stub the lazy-loaded editor module so the
+ * page tests exercise the real workspace shell (drafts, hints panel,
+ * run/submit controls) without monaco-editor. The dedicated
+ * WorkspaceSection.test.tsx covers the shell's behavior in depth.
+ */
+vi.mock('../learning/MonacoEditor', async () => {
+  const { createElement } = await import('react')
+  return {
+    default: () => createElement('div', { 'data-testid': 'monaco-editor-stub' }),
+  }
+})
+
+/**
  * Learning page (P5-u2 deliverable 4): header fields, every content section
  * rendering from the REAL Two Sum fixture (asserting actual strings: a hint,
  * an approach name, a trace explanation, a comparison summary, a check
@@ -109,12 +122,13 @@ describe('LearnProblemPage — Two Sum (real content fixture)', () => {
     expect(
       await screen.findByText(/The task: given a list of integers called nums/),
     ).toBeInTheDocument()
-    // Hints expanded by default in Guided mode:
+    // Hints expanded by default in Guided mode. Section F (workspace) mirrors
+    // the same hints panel, so the text legitimately appears twice.
     expect(
-      screen.getByText(
+      screen.getAllByText(
         'Start with the brute force idea and get it correct before optimizing: two nested loops over all pairs of positions.',
       ),
-    ).toBeInTheDocument()
+    ).toHaveLength(2)
     expect(screen.getByRole('button', { name: 'Hide hints' })).toBeInTheDocument()
   })
 
@@ -300,6 +314,7 @@ describe('LearnProblemPage — mode switcher (D6 mapping drives the page)', () =
       'Visualization',
       'Approaches',
       'Execution trace',
+      'Workspace',
       'Test cases',
       'Complexity comparison',
       'Knowledge checks',

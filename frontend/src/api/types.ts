@@ -214,3 +214,100 @@ export interface VisualizationStepsResponse {
   version: number
   steps: VisualizationStep[]
 }
+
+// --- Execution (run/submit/judging) — P4 contract, audited live for the
+// P5-u3 brief (docs/briefs/P5-u3-workspace-dashboard.md § Verified API facts).
+
+export type SubmissionMode = 'RUN' | 'SUBMIT'
+
+export type SubmissionStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+
+export type JudgingVerdict =
+  'ACCEPTED' | 'WRONG_ANSWER' | 'COMPILE_ERROR' | 'TIME_LIMIT_EXCEEDED' | 'RUNTIME_ERROR'
+
+/** Body of POST /api/v1/submissions and POST /api/v1/executions (Java only in P5). */
+export interface SubmissionRequestBody {
+  problemId: string
+  language: string
+  code: string
+}
+
+/**
+ * 202 acceptance — the field is `submissionId` on BOTH endpoints (the RUN
+ * endpoint returns `submissionId`, not `executionId`; RUNBOOK-documented).
+ */
+export interface SubmissionAcceptedResponse {
+  submissionId: string
+  status: string
+}
+
+/** One visible test case verdict row; hidden cases never appear. */
+export interface VisibleTestResult {
+  id: string
+  passed: boolean
+  actualOutput: JsonValue
+  expectedOutput: JsonValue
+}
+
+/**
+ * GET /api/v1/submissions/{id} and /api/v1/executions/{id} result envelope.
+ * The result fields (verdict, visibleTests, message, executionTimeMs,
+ * completedAt) are null while QUEUED/RUNNING. FAILED = infrastructure
+ * failure: no verdict, `message` set.
+ */
+export interface SubmissionResultResponse {
+  submissionId: string
+  problemId: string
+  language: string
+  mode: SubmissionMode
+  status: SubmissionStatus
+  /** Set iff status is COMPLETED. */
+  verdict: JudgingVerdict | null
+  visibleTests: VisibleTestResult[] | null
+  message: string | null
+  executionTimeMs: number | null
+  createdAt: string
+  completedAt: string | null
+}
+
+// --- Progress (summary / per-problem / bookmarks / notes) -----------------------
+
+export interface ProgressSummary {
+  solvedCount: number
+  attemptedCount: number
+  currentStreak: number
+  longestStreak: number
+  /** LocalDate or null (a no-activity user gets zeros + null). */
+  lastActiveDate: string | null
+}
+
+export type ProblemStatus = 'ATTEMPTED' | 'SOLVED'
+
+/**
+ * GET /api/v1/progress/{problemId} — `status` is null when never attempted
+ * (200, NOT 404); SOLVED is sticky.
+ */
+export interface ProblemProgress {
+  problemId: string
+  status: ProblemStatus | null
+  attempts: number
+  acceptedCount: number
+  solvedAt: string | null
+  lastSubmittedAt: string | null
+  bookmarked: boolean
+}
+
+/** POST /api/v1/progress/{problemId}/bookmark -> 200 (idempotent upsert). */
+export interface BookmarkResponse {
+  problemId: string
+  bookmarked: boolean
+}
+
+/** A caller-owned note; the identifier field is `noteId` (NOT `id`). */
+export interface Note {
+  noteId: string
+  problemId: string
+  body: string
+  createdAt: string
+  updatedAt: string
+}

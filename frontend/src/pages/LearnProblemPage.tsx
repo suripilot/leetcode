@@ -20,8 +20,8 @@ import type { PublishedContent } from '../api/types'
  * The learning page (`/learn/:slug`, P5-u2 deliverable 4): header (title,
  * difficulty chip, topic chips, sourceUrl external link, position/category
  * context), the six-mode switcher (D6), then the published content sections
- * A, B, C/D, E, G, H, I via ContentSections. Section F (Monaco workspace)
- * ships in unit 3 and simply does not exist here yet — zero placeholder code.
+ * A, B, C/D, E, F, G, H, I via ContentSections (section F — the Monaco
+ * workspace — ships in P5 unit 3a).
  *
  * D7: `content: null` problems still render header metadata + topics +
  * sourceUrl with a graceful "rich content is being authored" state — no
@@ -155,6 +155,7 @@ export default function LearnProblemPage() {
           <ModeSwitcher mode={mode} onChange={handleModeChange} />
           <ContentSections
             content={content}
+            problemId={problem.id}
             slug={slug}
             mode={mode}
             openSections={openSections}

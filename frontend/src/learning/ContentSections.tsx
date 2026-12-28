@@ -14,17 +14,16 @@ import {
 } from '@mui/material'
 import type { PublishedContent } from '../api/types'
 import { VisualizationSection } from '../visualization/VisualizationSection'
+import { WorkspaceSection } from './WorkspaceSection'
 import { MODE_MAPPINGS, type LearningMode, type SectionId } from './modes'
 import { KnowledgeChecks } from './KnowledgeChecks'
 
 /**
- * The published-content sections (P5-u2 deliverable 4), rendered in the
- * order the active mode's PURE DATA mapping prescribes (decision D6):
- * A explanation, B visualization, C/D approaches, E execution trace,
- * G test cases (read-only), H complexity comparison, I knowledge checks.
- *
- * Section F (Monaco workspace) ships in unit 3 — it simply does not exist
- * here yet: zero placeholder code, no "coming soon" stubs.
+ * The published-content sections (P5-u2 deliverable 4 + P5-u3a section F),
+ * rendered in the order the active mode's PURE DATA mapping prescribes
+ * (decision D6): A explanation, B visualization, C/D approaches, E execution
+ * trace, F workspace (Monaco + run/submit), G test cases (read-only),
+ * H complexity comparison, I knowledge checks.
  */
 
 export const SECTION_TITLES: Record<SectionId, string> = {
@@ -32,6 +31,7 @@ export const SECTION_TITLES: Record<SectionId, string> = {
   visualization: 'Visualization',
   approaches: 'Approaches',
   trace: 'Execution trace',
+  workspace: 'Workspace',
   testCases: 'Test cases',
   complexity: 'Complexity comparison',
   knowledgeChecks: 'Knowledge checks',
@@ -75,6 +75,8 @@ function SectionCard({ title, open, emphasized, onToggle, children }: SectionCar
 
 export interface ContentSectionsProps {
   content: PublishedContent
+  /** The problem UUID — the workspace's run/submit body needs it. */
+  problemId: string
   slug: string
   mode: LearningMode
   /** Per-section open/closed state (initial values come from the mode mapping). */
@@ -86,6 +88,7 @@ export interface ContentSectionsProps {
 
 export function ContentSections({
   content,
+  problemId,
   slug,
   mode,
   openSections,
@@ -253,6 +256,20 @@ export function ContentSections({
               </Table>
             </TableContainer>
           </Box>
+        )
+
+      // --- F: workspace (Monaco editor + run/submit + drafts + hints) ---------
+      case 'workspace':
+        // key={slug}: a route-param swap must re-hydrate the per-problem draft.
+        return (
+          <WorkspaceSection
+            key={slug}
+            problemId={problemId}
+            slug={slug}
+            hints={content.explanation.hints}
+            hintsVisible={mapping.sections.workspace.hintsVisible}
+            hintsExpanded={mapping.sections.workspace.hintsExpanded}
+          />
         )
 
       // --- G: test cases (read-only; hidden cases never appear in content) ----
