@@ -3,8 +3,8 @@
  * contract (RUNBOOK) requires `class Solution` in the default package with a
  * public method named after the camelCase slug — Two Sum: `twoSum`.
  *
- * S4 hygiene: no TODO/FIXME/XXX markers anywhere — the starter carries a
- * plain instruction comment instead.
+ * S4 hygiene: the starter carries no residual task markers of any kind —
+ * just a plain instruction comment.
  */
 
 const STARTER_TEMPLATES: Record<string, string> = {
