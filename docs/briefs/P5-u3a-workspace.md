@@ -41,6 +41,48 @@ Start by running `npm run lint` + `npx tsc --noEmit` + `npm run test` to
 see the ground state; the brief's API facts below are the contract to
 verify the groundwork against.
 
+## Continuation protocol (Supervisor, 2026-12-27 — session 2 died on context AFTER build)
+
+Session 2 (frugal dispatch) drove the implementation to GREEN but died
+right after `npm run build` (21:47), before the live probe. Recovered
+state (evidence in `C:\Users\Home\AppData\Local\Temp\opencode\p5-u3a\`):
+
+- `test-5.log` (21:46): **134/134 green** (15 files); `tsc-5.log` clean;
+  `lint-3.log` clean; `prettier-3.log` clean.
+- `build-1.log` (21:47): build OK — `MonacoEditor` chunk 3,318 kB (its OWN
+  async chunk — S3 satisfied), `LearnProblemPage` chunk 42.86 kB (baseline
+  36.60 + workspace shell — inside AC6's ~10 kB), monaco worker + language
+  chunks present locally.
+- Debug-only `src/api/polling-probe.test.tsx` was DELETED (confirmed gone).
+- Deliverables 1–3 appear implemented: `MonacoEditor.tsx` (38 lines),
+  `WorkspaceSection.tsx` (335), `WorkspaceSection.test.tsx` (499),
+  `starterTemplates.ts` (24), execution API + hooks + types, modes
+  workspace entry. `progress.ts`/progress hooks exist but are 3b's UI
+  surface — leave them intact, do not build UI on them.
+
+You are a CONTINUATION session. Protocol:
+
+1. **FIRST ACTION — protect the work:** `git add -A` then
+   `git commit -m "wip: P5 3a checkpoint — recovered green state from dead
+   session"`. Checkpoint commits are ALLOWED for this unit (Supervisor
+   deviation); the final `feat:` commit follows on top; never rewrite
+   history.
+2. Re-run `npm run lint` / `npx tsc --noEmit` / `npm run test` /
+   `npm run build` (redirected to the temp dir; tails only) to confirm the
+   recovered state is still green; fix only if not.
+3. Do what is NOT yet done: **AC3 live journey** (no curl evidence exists),
+   AC4 CDN sweep in `src/` AND `dist/`, AC5 hygiene sweeps, AC6 chunk
+   evidence from YOUR build.
+4. Live-probe discipline: ONE PowerShell script under the temp dir doing
+   the whole journey (fresh register → MailHog verify → login → execution
+   WRONG_ANSWER path with in-script `Start-Sleep` polling → submission
+   ACCEPTED path with polling → python 400 → unknown id 404 → one
+   correlation echo check), run it ONCE with output redirected; paste only
+   status lines into the Reply. No interactive per-call probing.
+5. **NEVER read `test-2.log`** (226 KB — the session-2 context killer).
+   `Get-Content -Tail` on EVERY log, always.
+6. Then: CHECKLIST update + Reply append + final `feat:` commit.
+
 ## Verified API facts (execution — audited from running code; do not re-audit)
 
 Via gateway `:8080`; Vite proxy forwards `/api`. FREE_USER carries
@@ -158,8 +200,9 @@ SOLUTION_SUBMIT + SOLUTION_EXECUTE.
 ## Definition of done / constraints
 
 Per `.kilo/agent/implementer.md` (adapted: no Testcontainers/mvn items —
-Phase 5 touches no backend). Commit: `feat: P5 unit 3a — <summary>` (one
-commit; includes the groundwork review + CHECKLIST). **Do not push.** No
+Phase 5 touches no backend). Commit: `feat: P5 unit 3a — <summary>` (checkpoint
+commits ALLOWED — see Continuation protocol — the final tree state is the
+deliverable; includes CHECKLIST). **Do not push.** No
 scope creep into 3b (no dashboard, no notes/bookmark UI, no submission
 history panel). Escalate conflicts via the Reply, not improvisation.
 

@@ -315,7 +315,7 @@ Supervisor pushes.**
 | --- | --- | --- |
 | 1 | `docs/briefs/P5-u1-scaffold-auth.md` | **gate PASS** (2026-12-27) on `6e7ece1` |
 | 2 | `docs/briefs/P5-u2-catalog-learning.md` | **gate PASS** (2026-12-27) on `267aef7` |
-| 3a | `docs/briefs/P5-u3a-workspace.md` | **issued 2026-12-27** — dispatch pending (workspace + execution; picks up the uncommitted groundwork) |
+| 3a | `docs/briefs/P5-u3a-workspace.md` | **in progress** — session 2 died on context after build (21:47) with implementation GREEN (134/134, tsc/lint/prettier clean, monaco own chunk 3,318 kB, LearnProblemPage 42.86 kB); continuation session dispatched 2026-12-27 (checkpoint-commit-first protocol) |
 | 3b | `docs/briefs/P5-u3b-dashboard-notes.md` | to be issued after 3a's gate (progress/notes + dashboard) |
 | 4 | `docs/briefs/P5-u4-delivery-e2e.md` | not yet issued |
 

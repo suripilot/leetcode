@@ -330,6 +330,19 @@ no >200-line reads, heavy output to
 **Next action:** dispatch the 3a Implementer (fresh subagent, frugal prompt),
 then independent gate; then 3b brief + dispatch.
 
+**UPDATE (3a session-2 death + continuation, 2026-12-27):** the 3a
+Implementer ALSO hit the 128k ceiling — but AFTER driving the
+implementation green: recovered evidence (`Temp\opencode\p5-u3a\`) shows
+**134/134 tests** (15 files), tsc/lint/prettier clean (21:46) and a
+successful build (21:47) with monaco in its own 3,318 kB async chunk and
+LearnProblemPage at 42.86 kB (inside AC6). It died before the AC3 live
+probe; the debug `polling-probe.test.tsx` it used was already deleted.
+Context killer identified: `test-2.log` (226 KB failure dump). Unit 3a
+brief gained a **Continuation protocol**: continuation session commits a
+`wip:` checkpoint FIRST (checkpoint commits allowed — deviation recorded),
+re-verifies green, finishes AC3–AC6 + CHECKLIST + Reply. **Next action:**
+dispatch the 3a continuation session, then independent gate; then 3b.
+
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
 audit complete; **ADR-010 accepted at issuance** (execution gets
