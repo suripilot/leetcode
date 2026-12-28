@@ -29,7 +29,15 @@ const queryClient = new QueryClient({
 const theme = createTheme({
   palette: {
     primary: { main: '#1565c0' },
-    secondary: { main: '#00897b' },
+    // #00897b (MUI's default secondary) only reaches ~4.3:1 as outlined
+    // chip/button text on white — below WCAG AA 4.5:1 (axe
+    // color-contrast). #00695c reaches ~6.6:1.
+    secondary: { main: '#00695c' },
+    // MUI's default warning.contrastText is '#fff', which only reaches
+    // ~3.1:1 against warning.main (#ed6c02) — below the WCAG AA 4.5:1
+    // requirement (axe color-contrast, e.g. the Medium difficulty chips on
+    // the roadmap). Black text reaches ~6.7:1 on that background.
+    warning: { main: '#ed6c02', contrastText: '#000' },
   },
   shape: { borderRadius: 10 },
 })

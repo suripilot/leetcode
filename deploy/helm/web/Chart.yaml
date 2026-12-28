@@ -1,0 +1,6 @@
+apiVersion: v2
+name: web
+description: "Frontend: nginx-served React SPA (static build, /api reverse proxy)"
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

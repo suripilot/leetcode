@@ -402,6 +402,87 @@ Consequences). The worker-only socket mount is the only `/var/run/docker.sock`
 mount in compose besides promtail's. Cluster parity (NetworkPolicy,
 socket-free alternatives) is Phase 8 work.
 
+## Phase 5 — Frontend
+
+The SPA ships like every service: `deploy/docker/Dockerfile.web`
+(node:24-alpine build stage → pinned nginx:alpine runtime) + an nginx
+vhost (`deploy/docker/nginx.conf`, SPA fallback + `/api/` reverse proxy
+to the gateway), served by the compose `web` service on `:3000`.
+
+### Dev mode (Vite, :5173)
+
+```sh
+cd frontend
+npm run dev        # http://localhost:5173 — proxies /api to localhost:8080
+```
+
+The dev server proxies `/api` to the gateway (decision D3), so the SPA
+only ever calls relative `/api/v1/**` paths — no CORS in any mode.
+
+### Compose web service (:3000)
+
+```sh
+cd deploy
+docker compose --profile full up -d --build web
+docker compose ps web    # STATUS must reach "healthy" (busybox wget on /)
+```
+
+```powershell
+# PS 5.1 probes (curl.exe, never the curl alias):
+curl.exe -s -o NUL -w "%{http_code}`n" http://localhost:3000/               # 200 index
+curl.exe -s -o NUL -w "%{http_code}`n" http://localhost:3000/learn/two-sum  # 200 SPA fallback
+curl.exe -s -o NUL -w "%{http_code}`n" http://localhost:3000/api/v1/problems # 401 — proxied to the gateway
+```
+
+Port is `${WEB_PORT:-3000}` — it collides with Grafana's `GRAFANA_PORT`
+(`.env.example` default 3000). If both are wanted, move one:
+`$env:WEB_PORT = 3001` (or change `GRAFANA_PORT`).
+
+### E2E (Playwright, against :3000)
+
+Prereqs: the full stack is up under `--profile full` (gateway healthy,
+MailHog on `:8025`) AND `web` is up and healthy (above). One-time
+browser install, then the suite:
+
+```sh
+cd frontend
+npx playwright install chromium   # one-time
+npm run test:e2e                  # chromium, workers 1, retries 0
+```
+
+- `e2e/journey.spec.ts` — the full Two Sum journey: register →
+  MailHog token (fetched from the `:8025` API by the test) → verify →
+  login → roadmap → learn → visualization step controls → RUN a wrong
+  answer → SUBMIT the known-good payload → ACCEPTED → dashboard solved
+  delta. The Two Sum id is resolved from the catalog by slug, never
+  hardcoded.
+- `e2e/a11y.spec.ts` — axe scan of landing, login, roadmap, learning,
+  workspace, dashboard; fails on any serious/critical violation
+  (moderate/minor counts are logged, not blocking). Authenticated
+  pages are reached via API-level register → verify → login and a
+  refresh-token seeded into localStorage (seed only while empty —
+  refresh tokens rotate).
+
+### Troubleshooting
+
+- **nginx 502 on `/api/**`** — the gateway is down/unhealthy:
+  `docker compose ps gateway`; the vhost proxies to `http://gateway:8080`
+  (no trailing slash — the full `/api/v1/**` URI passes through).
+- **Deep link 404 on hard load/refresh** — the SPA fallback
+  (`try_files $uri $uri/ /index.html` in `location /`) is missing or
+  edited; restore it and rebuild the image.
+- **E2E cannot fetch the verification token** — MailHog must answer on
+  `:8025` (`profiles: ["full"]`): `curl.exe -s http://localhost:8025`
+  must return the UI HTML; the token is a 43-char `[A-Za-z0-9_-]` string.
+- **403 on register/submit through :3000** — the vhost strips `Origin`
+  at the proxy boundary (`proxy_set_header Origin ""`): browsers attach
+  `Origin` even to same-origin POSTs and the gateway CORS allow-list
+  (`CORS_ORIGINS`, vite-dev default) would reject it. Through the vhost
+  the SPA is same-origin, so CORS is moot — do not remove that line.
+- **web healthcheck failing while the site serves** — the in-container
+  probe uses `http://127.0.0.1/` because busybox wget resolves
+  `localhost` to ::1 first; the vhost listens on `[::]:80` as well.
+
 ## Stop / reset
 
 ```sh

@@ -316,6 +316,24 @@ services:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8088/actuator/health"]
     depends_on: *app-depends
 
+  # Frontend (P5 unit 4): nginx-served SPA on :3000, same-origin /api proxy
+  # to the gateway (deploy/docker/nginx.conf). Own Dockerfile — the app-build
+  # anchor is Java-specific — but the same healthcheck/IMAGE_TAG conventions.
+  web:
+    profiles: ["full"]
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.web
+    image: leetcode150/web:${IMAGE_TAG:-latest}
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/"]
+    depends_on:
+      gateway:
+        condition: service_healthy
+
   mailhog:
     image: mailhog/mailhog:v1.0.1
     profiles: ["full"]

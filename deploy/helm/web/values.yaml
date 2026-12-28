@@ -1,0 +1,58 @@
+# Standalone chart (decision recorded in brief P5-u4 Reply): the shared
+# library-chart hardcodes /actuator/health liveness+readiness probes — a
+# Spring Boot convention the static nginx container does not have — so the
+# web chart carries its own minimal templates instead of vendoring it.
+# Values shape mirrors the app charts (`app.*` keys, ADR-006 image repo).
+app:
+  nameOverride: web
+  replicaCount: 2
+
+  image:
+    repository: gallantsuri1/web
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  imagePullSecrets: []
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 128Mi
+
+  # nginx serves the SPA statically — no service env is required.
+  env: {}
+
+  secretEnv: []
+
+  ingress:
+    # Disabled by default: the gateway chart already owns the
+    # leetcode150.local host (path /). Deciding who fronts the SPA vs the
+    # API on that host is a routing decision, not this unit's.
+    enabled: false
+    className: nginx
+    annotations: {}
+    hosts: []
+    tls: []
+
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+  podAnnotations: {}
+  # Deliberately NOT the library-chart hardened context (runAsUser 1001 +
+  # drop ALL): the official nginx image needs its master as root to bind
+  # port 80 and drops the workers to the unprivileged `nginx` user itself.
+  # Forcing 1001/drop-ALL here would fail the bind on a stock node.
+  podSecurityContext: {}
+  containerSecurityContext: {}
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}

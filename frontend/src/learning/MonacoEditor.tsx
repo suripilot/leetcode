@@ -19,6 +19,16 @@ self.MonacoEnvironment = {
   },
 }
 
+// vs-dark's comment green (#608b4e) only reaches ~4.2:1 on the editor
+// background (#1e1e1e) — below WCAG AA 4.5:1 (axe color-contrast). A
+// lighter green (#6a9c58, ~5.2:1) keeps the hue and passes.
+monaco.editor.defineTheme('leetcode150-dark', {
+  base: 'vs-dark',
+  inherit: true,
+  rules: [{ token: 'comment', foreground: '6a9c58' }],
+  colors: {},
+})
+
 export interface MonacoEditorProps {
   value: string
   onChange: (value: string) => void
@@ -39,7 +49,7 @@ export default function MonacoEditor({ value, onChange }: MonacoEditorProps) {
     const editor = monaco.editor.create(container, {
       value: initialValue.current,
       language: 'java',
-      theme: 'vs-dark',
+      theme: 'leetcode150-dark',
       minimap: { enabled: false },
       fontSize: 14,
       scrollBeyondLastLine: false,

@@ -104,8 +104,10 @@ export function VisualizationPlayer({
   return (
     <Box className="flex flex-col gap-3" role="group" aria-label="Visualization player">
       <Box className="flex flex-wrap items-center gap-2">
+        // Visible text must be contained in the accessible name (axe //
+        label-content-name-mismatch): "Previous" ⊂ "Previous step".
         <Button onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Previous step">
-          Prev
+          Previous
         </Button>
         <Button
           onClick={() => goTo(index + 1)}

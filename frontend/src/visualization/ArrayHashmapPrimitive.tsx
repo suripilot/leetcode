@@ -128,11 +128,15 @@ function ArrayRow({ array, currentIndex, resultIndices, enlarged }: ArrayRowProp
           <Box
             key={index}
             className={`flex flex-col items-center justify-center rounded border-2 ${size}`}
+            // Highlighted cells: filled main background + white text. The
+            // previous light-bg + dark-text pairing failed WCAG AA contrast
+            // (primary.dark on primary.light ~2:1, success ~3.3:1 — axe
+            // color-contrast); white on main reaches ~5.7:1 / ~5.1:1.
             sx={
               isResult
-                ? { borderColor: 'success.main', bgcolor: 'success.light', color: 'success.dark' }
+                ? { borderColor: 'success.main', bgcolor: 'success.main', color: '#fff' }
                 : isCurrent
-                  ? { borderColor: 'primary.main', bgcolor: 'primary.light', color: 'primary.dark' }
+                  ? { borderColor: 'primary.main', bgcolor: 'primary.main', color: '#fff' }
                   : { borderColor: 'divider' }
             }
             aria-label={`Position ${index}, value ${value}${isCurrent ? ', current' : ''}${
@@ -142,7 +146,9 @@ function ArrayRow({ array, currentIndex, resultIndices, enlarged }: ArrayRowProp
             <Box component="span" sx={{ fontWeight: 700 }}>
               {value}
             </Box>
-            <Box component="span" sx={{ fontSize: '0.7rem', opacity: 0.8 }}>
+            // No opacity here: on highlighted cells the blended text failed // axe color-contrast
+            (opacity 0.8 over the fill dropped the // effective contrast below 4.5:1).
+            <Box component="span" sx={{ fontSize: '0.7rem' }}>
               [{index}]
             </Box>
           </Box>

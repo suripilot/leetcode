@@ -211,7 +211,9 @@ export function WorkspaceSection({
               aria-expanded={hintsOpen}
               aria-label={hintsOpen ? 'Hide workspace hints' : 'Show workspace hints'}
             >
-              {hintsOpen ? 'Hide hints' : 'Show hints'}
+              {/* Visible text matches the accessible name (axe
+                  label-content-name-mismatch). */}
+              {hintsOpen ? 'Hide workspace hints' : 'Show workspace hints'}
             </Button>
           </Box>
           {hintsOpen && (
@@ -229,7 +231,6 @@ export function WorkspaceSection({
           )}
         </Box>
       )}
-
       <Box className="overflow-hidden rounded" sx={{ border: 1, borderColor: 'divider' }}>
         <Suspense
           fallback={
@@ -242,8 +243,15 @@ export function WorkspaceSection({
           <MonacoEditor value={code} onChange={setCode} />
         </Suspense>
       </Box>
-
-      <Box className="flex flex-wrap items-center gap-2">
+      // Opaque paper bg + a stacking context: Monaco's absolutely-positioned // .lines-content
+      (dark #1e1e1e, full code height) overflows the editor's // visible box and spatially covers
+      this row; axe resolves the transparent // button text against that dark layer (color-contrast
+      false positive — // the row really sits on the white Paper). Painting the row above Monaco //
+      with an opaque bg makes axe (and the eye) see the true white backdrop.
+      <Box
+        className="flex flex-wrap items-center gap-2"
+        sx={{ position: 'relative', zIndex: 1, bgcolor: 'background.paper' }}
+      >
         <Button
           onClick={handleRun}
           variant="contained"
@@ -271,7 +279,6 @@ export function WorkspaceSection({
           {`${code.length} / ${MAX_CODE_LENGTH} characters`}
         </Typography>
       </Box>
-
       {overLimit && (
         <Alert severity="error" aria-label="Code length limit exceeded">
           {`The code exceeds the ${MAX_CODE_LENGTH}-character limit by ${
@@ -279,7 +286,6 @@ export function WorkspaceSection({
           } characters — shorten it before running or submitting.`}
         </Alert>
       )}
-
       {actionError !== null && (
         <Alert severity="error" aria-label="Code action failed">
           {errorText(actionError, 'The request could not be completed. Please try again.')}
@@ -290,20 +296,17 @@ export function WorkspaceSection({
           {errorText(pollError, 'The result could not be loaded. Please try again.')}
         </Alert>
       )}
-
       {busy && (
         <Box className="flex items-center gap-2" role="status" aria-label="Judging">
           <CircularProgress size={20} />
           <Typography variant="body2">{pendingText}</Typography>
         </Box>
       )}
-
       {data !== undefined && data.status === 'FAILED' && (
         <Alert severity="error" aria-label="Judging infrastructure failure">
           {data.message ?? 'The judging infrastructure failed. Please try again.'}
         </Alert>
       )}
-
       {data !== undefined && data.status === 'COMPLETED' && data.verdict !== null && (
         <Box className="flex flex-col gap-3">
           <Box className="flex flex-wrap items-center gap-2">
