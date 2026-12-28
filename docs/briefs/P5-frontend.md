@@ -175,7 +175,7 @@ another's scope.
 | --- | --- | --- | --- |
 | 1 | `P5-u1-scaffold-auth.md` | Vite+React+TS scaffold; typed API client (correlation-id, problem+json, refresh rotation); auth store; app shell + routing + protected routes; landing/login/register/verify-email pages; vitest | register → verify (MailHog) → login through the Vite dev-server proxy against the live stack |
 | 2 | `P5-u2-catalog-learning.md` | roadmap page (categories/filters/pagination); learning page rendering ALL content sections A–I; array-primitive visualization renderer (prev/next/speed/reset); learning-mode switcher; content-null graceful state; vitest + live probes | browse catalog → open Two Sum → every section renders → visualization steps animate |
-| 3 | `P5-u3-workspace-dashboard.md` | Monaco workspace (run/submit/poll/results/hints/localStorage draft); submission history; dashboard (summary/streak/per-problem/bookmarks/notes CRUD); vitest + live probes | solve Two Sum in the UI: run → submit → ACCEPTED → dashboard delta |
+| 3 | `P5-u3-workspace-dashboard.md` — **re-sliced 3a/3b (2026-12-27)** | 3a: Monaco workspace (run/submit/poll/results/hints/localStorage draft) + execution wiring; 3b: submission history; dashboard (summary/streak/per-problem/bookmarks/notes CRUD); vitest + live probes | 3a: solve Two Sum in the workspace — run → submit → ACCEPTED; 3b: dashboard delta + bookmark/note round trip |
 | 4 | `P5-u4-delivery-e2e.md` | delivery: multi-stage Dockerfile + nginx (SPA fallback + `/api` proxy) + compose `web` service + helm `web` chart + CI job; Playwright E2E full Two Sum journey against compose; a11y axe contrast pass; RUNBOOK frontend section; full-reactor regression re-run; phase verdict | E2E green against compose-served frontend (`:3000`); helm 11/11; a11y zero serious/critical |
 
 Slicing clarification (Supervisor, 2026-12-27, S1): the U2 row's "ALL
@@ -191,6 +191,15 @@ endpoint; backend frozen in Phase 5) — the dashboard carries summary +
 streak + Two Sum state + submission history. **S3** Monaco must be
 npm-bundled (no CDN loader) in its own async chunk. **S4** starter code
 carries no TODO/FIXME/XXX words (hygiene sweep).
+
+Unit-3 re-slice (Supervisor, 2026-12-27): the first unit-3 implementer
+session exhausted its 128k context mid-run (API-layer groundwork left
+uncommitted: `api/execution.ts`, `api/progress.ts`, queries/types/modes
+deltas). Unit 3 re-sliced into **3a (workspace + execution)** and **3b
+(progress/notes + dashboard)** on the P4b precedent; each slice gets a
+fresh implementer with a context-frugality protocol. The original
+`P5-u3-workspace-dashboard.md` stays as the shared fact source; the
+groundwork is picked up by 3a.
 
 ## Binding design decisions
 
@@ -306,7 +315,8 @@ Supervisor pushes.**
 | --- | --- | --- |
 | 1 | `docs/briefs/P5-u1-scaffold-auth.md` | **gate PASS** (2026-12-27) on `6e7ece1` |
 | 2 | `docs/briefs/P5-u2-catalog-learning.md` | **gate PASS** (2026-12-27) on `267aef7` |
-| 3 | `docs/briefs/P5-u3-workspace-dashboard.md` | issued — dispatch pending |
+| 3a | `docs/briefs/P5-u3a-workspace.md` | **issued 2026-12-27** — dispatch pending (workspace + execution; picks up the uncommitted groundwork) |
+| 3b | `docs/briefs/P5-u3b-dashboard-notes.md` | to be issued after 3a's gate (progress/notes + dashboard) |
 | 4 | `docs/briefs/P5-u4-delivery-e2e.md` | not yet issued |
 
 ## Phase 5 acceptance verdict

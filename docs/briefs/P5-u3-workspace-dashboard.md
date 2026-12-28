@@ -2,7 +2,11 @@
 
 - Phase: 5 slice unit 3 (of 4) — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: issued
+- Status: **re-sliced 2026-12-27** — unit 3 split into 3a
+  (`P5-u3a-workspace.md`: workspace + execution) and 3b
+  (`P5-u3b-dashboard-notes.md`: progress/notes + dashboard) after the
+  first implementer session exhausted its context window; this file
+  remains the shared fact source (API facts, S2–S4 clarifications).
 - Read together with: `docs/briefs/P5-frontend.md` (umbrella — decisions
   D1–D9, S1). Units 1–2 are gate-PASS (`6e7ece1`, `267aef7`): scaffold +
   auth, catalog + learning sections A–E/G/H/I + viz player + mode switcher.
