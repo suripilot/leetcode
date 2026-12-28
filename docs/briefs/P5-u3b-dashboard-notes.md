@@ -2,7 +2,7 @@
 
 - Phase: 5 slice unit 3b (second half of the re-sliced unit 3) — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: issued
+- Status: replied 2026-12-27 (awaiting independent gate)
 - Read together with: `docs/briefs/P5-u3a-workspace.md` (gate PASS — its
   Reply + Gate verdict carry implementation notes) and
   `docs/briefs/P5-u3-workspace-dashboard.md` (shared fact source, S2–S4
@@ -206,3 +206,129 @@ Escalate conflicts via the Reply, not improvisation.
 
 (Append below: summary, evidence per AC1–AC6, deviations, proposed
 follow-ups.)
+
+### Reply (Implementer, 2026-12-27)
+
+**Summary.** Delivered all four deliverables on top of the 3a-gated API
+layer: (1) `frontend/src/learning/ProgressNotesPanel.tsx` — status badge
+(null-safe "Never attempted"), bookmark toggle with pending state, notes
+CRUD with x/4000 live counter + `noValidate` mirrored bound, 404 →
+list-refresh UX, loading/error/empty states; wired below the content
+sections of `LearnProblemPage` for ALL problems incl. content-null, using
+the problem UUID from the detail object. (2) `frontend/src/pages/
+DashboardPage.tsx` rewritten — placeholder gone; summary cards, Two Sum
+state card (id resolved from the catalog by `slug === 'two-sum'`, never
+hardcoded in production code), paginated submission history (mode +
+verdict badges, FAILED infra state with message, one-shot `size=150`
+catalog map for title/difficulty/slug, relative time, learn links, empty
+state + CTA, envelope-driven page controls). ProtectedRoute + lazy route
+untouched. Shared time helpers extracted to `frontend/src/app/time.ts`.
+(3) Dropped `@monaco-editor/react` + `@monaco-editor/loader` from
+`package.json`, lockfile refreshed (`npm install` exit 0; 0
+`@monaco-editor` entries remain; `monaco-editor` itself kept for 3a).
+(4) 23 new vitest tests (panel 14 + dashboard 9); the 134 existing stay
+green.
+
+**AC1 — toolchain.** All exit 0: `npm run lint`, `npx tsc --noEmit`,
+`npm run test` (**157/157**, 17 files = 134 existing + 23 new),
+`npx prettier --check .` (5 touched files needed `--write` once, then
+clean), `npm run build`. Logs:
+`C:\Users\Home\AppData\Local\Temp\opencode\p5-u3b\{lint,tsc,test-full,
+prettier2,build}.log`.
+
+**AC2 — coverage.** `ProgressNotesPanel.test.tsx` (14): badge states
+incl. null/ATTEMPTED/SOLVED, bookmark both ways + aria-pressed + pending
+disable, add (counter ticks, POST body, list refresh, input clears) /
+edit (PUT by `noteId`) / delete, 0-char and 4001-char rejection before
+any call, 404-on-delete refresh path, skeletons + separate progress/
+notes error surfaces. `DashboardPage.test.tsx` (9): summary zeros +
+populated + error, Two Sum card slug-resolved + fresh-user, history rows
+(SUBMIT/ACCEPTED green, RUN/WRONG_ANSWER, FAILED + message, catalog
+mapping, relative times, learn links), empty state + catalog CTA,
+envelope page controls (Previous/Next disabled at edges, `page=1`
+request), history error. `LearnProblemPage.test.tsx` kept green by
+extending its fetch mock to serve `/api/v1/progress/` (mock-only change).
+
+**AC3 — live through :5173.** ONE self-contained ASCII probe
+(`Temp\opencode\p5-u3b\probe-ac3.ps1`, probe lessons applied verbatim:
+`displayName` on register; MailHog via JSON parse + recipient match +
+`[A-Za-z0-9_-]{43}` on `Content.Body`; explicit `-H "Authorization:
+Bearer ..."`; JSON bodies via temp-file `--data-binary "@file"`;
+Start-Sleep polling). Fresh user, full journey, **ALL CHECKS PASSED**
+(run 2; `probe-ac3-run2.log`). Excerpts (poll transcript elided to the
+first terminal poll):
+
+```
+register -> 201
+verification token extracted (43 chars)
+verify-email -> 204
+login -> 200 (accessToken present)
+summary -> zeros + null lastActiveDate
+correlation echo: 3ec13e85-aa77-466a-9f14-26a4ee4b4be1   (sent == echoed)
+catalog resolves two-sum -> 00000002-0000-4000-8000-00000000002c
+progress -> status null, attempts 0, bookmarked false
+bookmark POST -> 200 {bookmarked:true}
+progress shows bookmarked:true
+bookmark DELETE -> 204
+progress shows bookmarked:false again
+note POST -> 201 (noteId e2ae09f8-...)
+notes list -> 2 entries, oldest first
+note PUT -> 200 with updated body
+oversized note -> 400            (4001 chars)
+note DELETE -> 204
+notes list back to 1 entry
+PUT unknown noteId -> 404
+submit -> 202 (submissionId 21e64f7b-..., status QUEUED)
+submission COMPLETED with verdict ACCEPTED (mode SUBMIT)
+progress -> SOLVED with attempts/accepted/solvedAt populated
+summary -> solvedCount 1
+history entry found (mode SUBMIT, verdict ACCEPTED, totalElements 1)
+PROBE RESULT: ALL CHECKS PASSED
+```
+
+Run 1 (`probe-ac3.log`) had exactly one FAIL — a probe-side bug, not a
+server/implementation issue: PS 5.1 `ConvertFrom-Json` emits a JSON array
+as ONE object, so `@($json | ConvertFrom-Json)` wrapped the whole array
+as a single item (Count=1, bodies member-enumerated together). Fixed the
+probe (direct assignment), re-ran green. Dev server started via the shell
+background parameter for the probe and taskkilled (PID tree) afterwards.
+
+**AC4 — hygiene.** 0 case-sensitive TODO/FIXME/XXX under `frontend/src`
+(the single case-insensitive hit is the UUID-v4 template in
+`api/correlation.ts` — the known u1 false positive); 0 CDN refs in `src/`
+AND `dist/`; 0 `any` (`: any|<any>|as any` sweep over all `src/**/*.{ts,
+tsx}`); no NEW hardcoded hosts (zero localhost/http strings in the five
+new/touched source files; a `new URL(..., 'http://localhost')` parse base
+in the dashboard test was removed in favour of a regex); lockfile updated
+with the dropped deps (0 `@monaco-editor` entries post-`npm install`).
+`npm install` reported 5 pre-existing vulnerabilities — untouched by this
+unit, not a blocker.
+
+**AC5 — build output.** Dashboard chunk stays lazy:
+`DashboardPage-CZtobHoW.js` **7.17 kB** (gzip 2.29), **0** monaco
+references inside it. `LearnProblemPage-B6c7LXjo.js` **41.69 kB** (gzip
+12.55) vs the 42.86 kB baseline → **−1.17 kB** (the shared time helpers
+land in their own 6.52 kB `time-*.js` chunk, so the panel rides along
+net-negative), well inside the ~10 kB envelope. Monaco unchanged: own
+chunk `MonacoEditor-BRPKxk3r.js` 3,303.70 kB (gzip 848.73) + CSS
+132.99 kB + `editor.worker` 231.35 kB.
+
+**AC6 — CHECKLIST.** Tracker row P5-u3's 3b segment → IMPLEMENTED +
+REPLIED, resume-point header + a new UPDATE entry, same commit. No phase
+box ticked, no gate verdict written.
+
+**Deviations.**
+
+1. Checkpoint commit: the protocol's FIRST ACTION `git add -A` +
+   `git commit -m "wip: P5 3b checkpoint"` found the tree already clean
+   (nothing to commit); proceeded without a checkpoint — the final
+   `feat:` commit carries everything. No impact on the result.
+2. Probe-side PS 5.1 `ConvertFrom-Json` array-wrapping bug (AC3 above) —
+   fixed inside the probe script; run 1 → run 2 green.
+3. `LearnProblemPage.test.tsx`: fetch mock extended to serve the progress
+   endpoints so the now-rendered panel keeps the existing tests green
+   (mock-only; no test logic changed).
+
+**Proposed follow-ups.** None blocking. F19 candidate (identity
+bean-validation 400 shape) carries unchanged from the 3a gate → Phase 8
+decision. Unit 4 (delivery + E2E + a11y) is next per the umbrella.

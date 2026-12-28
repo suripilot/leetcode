@@ -6,6 +6,7 @@ import { useCategories, useProblemDetail } from '../api/queries'
 import { DIFFICULTY_CHIP_COLOR, DIFFICULTY_LABEL } from '../app/difficulty'
 import { ContentSections } from '../learning/ContentSections'
 import { ModeSwitcher } from '../learning/ModeSwitcher'
+import { ProgressNotesPanel } from '../learning/ProgressNotesPanel'
 import {
   MODE_MAPPINGS,
   loadStoredMode,
@@ -165,6 +166,10 @@ export default function LearnProblemPage() {
           />
         </>
       )}
+
+      {/* Progress + notes: content-independent (S2) — renders for ALL problems,
+          content-null included, below the content sections. */}
+      <ProgressNotesPanel problemId={problem.id} />
     </Container>
   )
 }

@@ -108,7 +108,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P5 | 5 — Frontend | **issued 2026-12-27** — sliced into 4 units (user direction: smallest unit first): u1 scaffold+auth, u2 catalog+learning+viz, u3 workspace+dashboard, u4 delivery+E2E+a11y; umbrella carries the audit + decisions D1–D9 | `docs/briefs/P5-frontend.md` (shared registry) |
 | P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **gate PASS (2026-12-27)** on `6e7ece1` — Supervisor independent re-runs: lint/tsc/test/build exit 0, vitest 39/39 (7 files), OWN fresh-user probe through :5173 all green (unauth 401 -> register 201 -> MailHog 43-char token -> verify 204 -> login 200 -> categories 200, count sum 150), correlation echo exact, refresh family rotation + 401-on-reuse proven, hygiene sweeps clean (TODO hit = UUID template false positive); verdict in the brief § Gate verdict | `docs/briefs/P5-u1-scaffold-auth.md` |
 | P5-u2 | 5 unit 2 — catalog (roadmap) + learning page + visualization renderer | **gate PASS (2026-12-27)** on `267aef7` — Supervisor independent re-runs: lint/tsc/build/prettier exit 0, vitest **108/108** (14 files, 69 new), OWN fresh-user probe through :5173 all green (categories 23/150, filtered 5/9/2, two-sum 8 content keys v1, steps 5 actions scan,lookup,record,scan,lookup, 3sum null, ghost slug 404, bad difficulty 400), correlation echo exact x2, lazy chunks, hygiene clean (0 Monaco imports/TODO/any/secrets/execution-calls); mode table verbatim; verdict in the brief § Gate verdict | `docs/briefs/P5-u2-catalog-learning.md` |
-| P5-u3 | 5 unit 3 — Monaco workspace (section F) + progress/notes + dashboard | **re-sliced 3a/3b (2026-12-27)** — first implementer session exhausted its 128k context mid-run (groundwork uncommitted: `api/execution.ts`, `api/progress.ts`, queries/types/modes deltas; no commit, scope clean). **3a = workspace + execution — IMPLEMENTED + REPLIED 2026-12-27** (continuation session: checkpoint `fade742` protected the recovered green state; then lint/tsc/prettier/build exit 0, vitest 134/134, live AC3 journey through :5173 — register 201 → MailHog 43-char token → verify 204 → login 200 → exec 202 → COMPLETED WRONG_ANSWER w/ 3 visible rows → submit 202 → ACCEPTED → python 400 → unknown id 404, correlation echo exact; AC4 zero CDN in src/ + dist/ — MonacoEditor rewritten to a direct `monaco-editor` import because the @monaco-editor/react loader bundles an unreachable jsdelivr default; AC5 hygiene clean; monaco own chunk 3,303.70 kB + editor.worker 231.35 kB + java lang chunk 3.08 kB local, LearnProblemPage 42.86 kB = baseline 36.60 + 6.26 kB; evidence in the brief § Reply; **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `2136a40`: lint/tsc/test/prettier/build exit 0, vitest 134/134, OWN probe **18/18** through :5173 (RUN COMPLETED WRONG_ANSWER 3 rows → SUBMIT COMPLETED ACCEPTED 3/3 → python 400 → unknown 404 → correlation echo exact), CDN/TODO/any sweeps 0, deviation 1 (direct monaco import, no loader layer) ACCEPTED, F19 candidate noted (identity validation-400 shape); verdict in the brief § Gate verdict), **3b = progress/notes + dashboard — brief ISSUED 2026-12-27, dispatch pending** (API layer already complete from 3a; progress.ts + progress hooks intact); original u3 brief remains the shared fact source; P4b precedent | `docs/briefs/P5-u3a-workspace.md` |
+| P5-u3 | 5 unit 3 — Monaco workspace (section F) + progress/notes + dashboard | **re-sliced 3a/3b (2026-12-27)** — first implementer session exhausted its 128k context mid-run (groundwork uncommitted: `api/execution.ts`, `api/progress.ts`, queries/types/modes deltas; no commit, scope clean). **3a = workspace + execution — IMPLEMENTED + REPLIED 2026-12-27** (continuation session: checkpoint `fade742` protected the recovered green state; then lint/tsc/prettier/build exit 0, vitest 134/134, live AC3 journey through :5173 — register 201 → MailHog 43-char token → verify 204 → login 200 → exec 202 → COMPLETED WRONG_ANSWER w/ 3 visible rows → submit 202 → ACCEPTED → python 400 → unknown id 404, correlation echo exact; AC4 zero CDN in src/ + dist/ — MonacoEditor rewritten to a direct `monaco-editor` import because the @monaco-editor/react loader bundles an unreachable jsdelivr default; AC5 hygiene clean; monaco own chunk 3,303.70 kB + editor.worker 231.35 kB + java lang chunk 3.08 kB local, LearnProblemPage 42.86 kB = baseline 36.60 + 6.26 kB; evidence in the brief § Reply; **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `2136a40`: lint/tsc/test/prettier/build exit 0, vitest 134/134, OWN probe **18/18** through :5173 (RUN COMPLETED WRONG_ANSWER 3 rows → SUBMIT COMPLETED ACCEPTED 3/3 → python 400 → unknown 404 → correlation echo exact), CDN/TODO/any sweeps 0, deviation 1 (direct monaco import, no loader layer) ACCEPTED, F19 candidate noted (identity validation-400 shape); verdict in the brief § Gate verdict), **3b = progress/notes + dashboard — IMPLEMENTED + REPLIED 2026-12-27** (ProgressNotesPanel on the learning page for ALL problems incl. content-null + DashboardPage replacement + unused `@monaco-editor/react`/`loader` deps dropped; lint/tsc/test/prettier/build exit 0, vitest 157/157 (23 new over 134), live AC3 probe ALL GREEN through :5173, DashboardPage chunk 7.17 kB lazy w/ 0 monaco, LearnProblemPage 41.69 kB = baseline −1.17 kB; evidence in the 3b brief § Reply; awaiting independent gate); original u3 brief remains the shared fact source; P4b precedent | `docs/briefs/P5-u3a-workspace.md` |
 
 ## Phase status
 
@@ -159,7 +159,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2 gate PASS; P5-u3a gate PASS; 3b brief next)
+## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2 gate PASS; P5-u3a gate PASS; 3b replied, gate next)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -400,6 +400,31 @@ replacement (summary cards + Two Sum state + paginated history with catalog
 mapping), drop unused `@monaco-editor/react`/`loader` deps, vitest coverage,
 AC1-AC6. **Next action:** dispatch the 3b Implementer (fresh subagent, frugal
 prompt), then independent gate; then unit 4.
+
+**UPDATE (3b replied, 2026-12-27):** Implementer delivered 3b
+(progress/notes panel + dashboard) in one commit (hash in `git log`; NOT
+pushed): `ProgressNotesPanel` on `/learn/:slug` for ALL problems incl.
+content-null (null-safe status badge, bookmark toggle w/ pending state,
+notes CRUD w/ x/4000 counter + `noValidate` mirrored bound, 404 → list-
+refresh UX), `DashboardPage` replacement (summary cards, catalog-slug-
+resolved Two Sum card, paginated history w/ mode/verdict badges + catalog
+mapping + relative time + empty state; placeholder gone), unused
+`@monaco-editor/react`/`loader` deps dropped (lockfile 0 entries;
+`monaco-editor` kept for 3a). lint/tsc/test/prettier/build exit 0, vitest
+**157/157** (17 files, 23 new over 134). AC3 live probe through :5173
+ALL GREEN on a fresh user (register 201 → MailHog 43-char token → verify
+204 → login 200 → summary zeros + correlation echo exact → two-sum
+resolved from catalog → status null → bookmark POST 200/DELETE 204 round
+trip → notes 201/oldest-first/PUT 200/4001→400/DELETE 204/unknown→404 →
+SUBMIT 202 → ACCEPTED → SOLVED + solvedCount 1 → history entry SUBMIT/
+ACCEPTED). AC5: DashboardPage chunk 7.17 kB lazy, 0 monaco refs;
+LearnProblemPage 41.69 kB (baseline 42.86, −1.17 kB). Deviation 1
+(recorded): checkpoint commit skipped — tree already clean at session
+start. Probe-side PS 5.1 `ConvertFrom-Json` array-wrapping bug fixed in
+the probe (run 1 → run 2 green). Reply with per-AC evidence in
+`docs/briefs/P5-u3b-dashboard-notes.md`; evidence logs + probe script
+under `C:\Users\Home\AppData\Local\Temp\opencode\p5-u3b\`. **Next
+action:** independent 3b gate; then unit 4 (delivery + E2E + a11y).
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor

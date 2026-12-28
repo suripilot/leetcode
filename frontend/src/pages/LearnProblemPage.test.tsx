@@ -78,6 +78,23 @@ function mockLearnFetch(detail: ProblemDetailResponse | Response = TWO_SUM_DETAI
     if (url.startsWith('/api/v1/visualizations/')) {
       return jsonResponse(200, twoSumSteps)
     }
+    // P5-u3b: the progress panel renders for every problem (content-null
+    // included) — serve a fresh-user progress row + an empty notes list.
+    if (url.startsWith('/api/v1/progress/')) {
+      if (url.includes('/notes')) {
+        return jsonResponse(200, [])
+      }
+      const problemId = decodeURIComponent(url.slice('/api/v1/progress/'.length))
+      return jsonResponse(200, {
+        problemId,
+        status: null,
+        attempts: 0,
+        acceptedCount: 0,
+        solvedAt: null,
+        lastSubmittedAt: null,
+        bookmarked: false,
+      })
+    }
     if (url.startsWith('/api/v1/problems/')) {
       return detail instanceof Response ? detail : jsonResponse(200, detail)
     }
