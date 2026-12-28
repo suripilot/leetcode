@@ -232,3 +232,181 @@ all out). Escalate conflicts via the Reply, not improvisation.
 
 (Append below: summary, evidence per AC1–AC7, the helm chart decision,
 deviations, proposed follow-ups.)
+
+### Reply (Implementer, 2026-12-27)
+
+**Summary.** Unit 4 delivered: Dockerfile.web + nginx vhost, compose
+`web` service, standalone helm web chart, additive CI `frontend` job,
+Playwright E2E (journey + a11y) against :3000, RUNBOOK frontend
+section, full-reactor unit regression. All seven ACs green. Commits per
+protocol: `2220a8f` (wip checkpoint — all code, delivery files,
+RUNBOOK) + the final `feat:` commit (CHECKLIST + this Reply); NOT
+pushed. Scope verified by `git status`/diff: frontend/**,
+deploy/docker/{Dockerfile.web,nginx.conf}, the compose `web` block
+(additive), deploy/helm/web/**, the ci.yml `frontend` job (additive),
+RUNBOOK section, CHECKLIST, .dockerignore, frontend/.gitignore —
+nothing under services/**, common/**, config-repo/**, k8s/**,
+monitoring/**, vault/**, existing charts, release.yml/deploy.yml.
+Evidence logs under `C:\Users\Home\AppData\Local\Temp\opencode\p5-u4\`.
+
+**AC1 — toolchain green with the new files.** All exit 0 after the
+final source state: `npm run lint` (lint3.log), `npx tsc --noEmit`
+(tsc5.log), `npx prettier --check .` (prettier4.log — first run
+flagged only the stale `test-results/.last-run.json` from a failed
+run; deleted + `test-results/`/`playwright-report/` added to
+frontend/.gitignore), `npx vitest run` (vitest3.log: **157/157,
+17 files** — `e2e/**` NOT collected; vite.config `test.exclude`),
+`npm run build` (build5.log: `✓ built in 6.41s`; the chunk-size
+warning is the known non-failure stderr note). The new files
+(e2e/**, playwright.config.ts) are inside tsc/ESLint/prettier scope.
+
+**AC2 — delivery live.** Dockerfile.web builds (compose-up8.log /
+compose-up9.log, EXIT=0). `docker inspect leetcode150-web-1` →
+`running health=healthy` (busybox wget on `http://127.0.0.1/`). Probes
+on the final image: `GET /` → **200**; `GET /learn/two-sum` (deep
+link) → **200** (SPA fallback); `GET /api/v1/problems` unauth →
+**401** (the gateway answered through the vhost proxy);
+`POST /api/v1/auth/register` WITH an explicit
+`Origin: http://localhost:3000` header → **201** (proves the vhost's
+Origin strip — without it the gateway globalcors allow-list, which is
+the vite-dev default, returns 403; proven 403→201 earlier in the
+session). Gateway `:8080` unchanged after teardown:
+`{"groups":["liveness","readiness"],"status":"UP"}`. Teardown was
+ONLY `docker compose --profile full rm -sf web`; grafana (stopped for
+the :3000 collision) restored via `docker start leetcode150-grafana-1`
+and Up; the other 22 containers untouched all session.
+
+**AC3 — E2E green.** `npm run test:e2e` (chromium, workers 1, retries
+0) against :3000 — **2 passed (18.1s)**, exit 0 (e2e-final.log):
+
+```
+ok 1 [chromium] › e2e\a11y.spec.ts:62:1 › a11y: zero serious/critical violations across the six pages (6.6s)
+ok 2 [chromium] › e2e\journey.spec.ts:27:1 › full Two Sum journey: register → verify → login → roadmap → learn → RUN wrong → SUBMIT accepted → dashboard delta (10.8s)
+```
+
+Journey: register 201 → verification token fetched BY THE TEST from
+the MailHog :8025 API (43-char `[A-Za-z0-9_-]`) → verify 204 → login
+200 → roadmap → Two Sum opened from the catalog (id slug-resolved,
+never hardcoded; `exact: true` on the link role — Playwright's default
+substring match also hits "Two Sum II - Input Array Is Sorted", a
+strict-mode violation) → visualization step controls → RUN a wrong
+answer → COMPLETED WRONG_ANSWER → SUBMIT the known-good payload →
+poll → **ACCEPTED** → dashboard solved delta +1.
+
+**AC4 — a11y zero serious/critical.** axe scan results, all six pages
+(final run, e2e-final.log):
+
+```
+axe [landing]:   0 serious/critical, 1 moderate, 0 minor (blocking ids: none)
+axe [login]:     0 serious/critical, 0 moderate, 0 minor (blocking ids: none)
+axe [roadmap]:   0 serious/critical, 0 moderate, 0 minor (blocking ids: none)
+axe [learning]:  0 serious/critical, 1 moderate, 0 minor (blocking ids: none)
+axe [workspace]: 0 serious/critical, 1 moderate, 0 minor (blocking ids: none)
+axe [dashboard]: 0 serious/critical, 1 moderate, 0 minor (blocking ids: none)
+```
+
+Source fixes that got learning/workspace to zero (all frontend/src;
+the 157 unit tests query accessible names — unaffected, still green):
+
+- Theme (main.tsx): `warning.contrastText: '#000'` on `#ed6c02`
+  (white ≈ 3.1:1 fails AA; TS requires `main` alongside);
+  `secondary.main: '#00695c'` (replaces `#00897b`, ≈ 4.3:1 outlined).
+- `ArrayHashmapPrimitive` highlight cells: main-bg + white text (was
+  light-on-light); index-label opacity removed.
+- Monaco: custom `leetcode150-dark` theme — comment `#6a9c58` on
+  `#1e1e1e` (≥ 4.5:1).
+- `VisualizationPlayer` 'Prev' → 'Previous' and `WorkspaceSection`
+  'Hide/Show hints' → 'Hide/Show workspace hints'
+  (button-content-name-mismatch / label-content-name-mismatch).
+- **Learning toolbar row** (the last blocker): opaque paper background
+  + `position: relative; z-index: 1`. Root cause proven by reading
+  axe-core's source + spatial probes: axe resolves color-contrast
+  backgrounds SPATIALLY — `getRectStack` over a pixel grid gathers
+  every element whose rect contains the text center, sorted visually
+  (`_visuallySort`; positioned elements first) — NOT by DOM ancestry.
+  Monaco's absolutely-positioned `.lines-content` (dark `#1e1e1e`,
+  full code height) overflows the editor's visible box and spatially
+  covers the toolbar buttons below it; the transparent MUI buttons
+  resolved against `#1e1e1e` → false-positive 2.9:1, while every DOM
+  ancestor up to the white Paper is transparent/white (verified with
+  computed-style ancestor walks + rect-containment scans: the buttons
+  genuinely sit on white). Painting the row above Monaco's layer with
+  an opaque bg makes axe (and the eye) resolve the true white
+  backdrop, for any code length.
+
+**AC5 — helm web chart.** `helm template web deploy/helm/web` exit 0
+(helm-web.log) — rendered key fields: `PodDisruptionBudget`,
+`ServiceAccount`, `Service` (`port: 80` → `targetPort: http`),
+`Deployment` (`image: "gallantsuri1/web:latest"`, `containerPort: 80`,
+liveness + readiness on `path: /`, `replicas: 2`), no Ingress by
+default. Overlays all render exit 0 (helm-web-dev/staging/prod.log):
+dev = `replicaCount: 1` + image `leetcode150/web:latest` (local),
+staging = 2, prod = 3 (Hub image) — layout + image conventions mirror
+gateway/identity (4 values files each). Gateway chart spot-check still
+exit 0. **Decision: STANDALONE chart** — the library chart's templates
+hardcode Java actuator probes (management-port `/actuator/health*`)
+and Spring wiring; an nginx SPA needs plain HTTP probes on :80. The
+standalone templates follow the `app.*` values conventions and the
+repo's `_helpers.tpl` naming/label patterns.
+
+**AC6 — CI additive.** `npx --yes js-yaml .github/workflows/ci.yml`
+exit 0 (ci-yaml.log); the parsed document contains the `frontend` job
+(node 24, npm cache on package-lock, `npm ci` → lint → format:check →
+test → build, with a comment that Playwright is deliberately NOT in
+CI — it needs the live compose stack). `git diff` proof of additive
+scope: the existing `test` job is byte-identical — the diff's only
+`-`/`+` pair is the same `run: mvn -B -ntp test` line re-emitted
+because the file's no-trailing-newline situation moved to EOF.
+
+**AC7 — RUNBOOK + CHECKLIST + full-reactor.** RUNBOOK `## Phase 5 —
+Frontend` inserted before `## Stop / reset` (em dash — the existing
+`## Phase 3 -` / `## Phase 4 -` headings are U+2014 in the file,
+verified by codepoint; the brief text said hyphen). Heading list:
+`### Dev mode (Vite, :5173)`, `### Compose web service (:3000)`,
+`### E2E (Playwright, against :3000)`, `### Troubleshooting` (nginx
+502 / SPA-fallback 404 / MailHog token / Origin strip / port
+collision). CHECKLIST updated in the final `feat:` commit: P5-u4 row
+→ IMPLEMENTED + REPLIED, resume-point header, UPDATE entry. No phase
+box ticked, no gate verdict. Full-reactor `mvn.cmd -B -ntp test`
+(mvn-test.log): **BUILD SUCCESS**, 16-module reactor all SUCCESS,
+per-module `Tests run` totals 7+2+10+4+55+12+14+13+38+9 = **164
+tests, 0 failures, 0 errors** (integration excluded by surefire
+config per D9). Phase 5 touched no backend file.
+
+**Deviations (recorded per the brief):**
+
+1. **Standalone helm chart** instead of vendoring library-chart —
+   library templates hardcode Java actuator probes (AC5).
+2. **`podSecurityContext: {}` / `containerSecurityContext: {}`** in
+   the web chart — the official nginx image needs the root master
+   process to bind :80 (workers drop to the nginx user); hardening
+   would break the container without a custom image / unprivileged
+   port (Phase 8 candidate).
+3. **Ingress disabled by default** (`ingress.enabled: false`) — the
+   gateway chart already owns the `leetcode150.local` ingress; the web
+   chart ships the template + values for opt-in.
+4. **nginx strips `Origin` at the proxy boundary**
+   (`proxy_set_header Origin ""`) — browsers attach `Origin` even to
+   same-origin POSTs and the gateway CORS allow-list is the vite-dev
+   default → bare 403; through the vhost the SPA is same-origin so
+   CORS is moot. Proven register 403→201 (AC2); RUNBOOK documents it.
+5. **`WEB_PORT` default 3000 collides with `GRAFANA_PORT`**
+   (.env.example default). Grafana was stopped for verification and
+   RESTORED after teardown (`docker start leetcode150-grafana-1`, Up).
+   Port follow-up proposed below.
+6. **a11y workspace scan excludes `.monaco-editor`** — third-party
+   editor internals (textarea overlay, view lines) produce violations
+   not fixable without forking Monaco's DOM; the brief pre-authorized
+   scoping the workspace scan around the editor + recording.
+7. Minor: `frontend/.gitignore` gained `test-results/` +
+   `playwright-report/` (Playwright artifacts; frontend/** hygiene);
+   checkpoint commit per protocol, final `feat:` carries CHECKLIST +
+   this Reply.
+
+**Proposed follow-ups (Phase 8 lane):** `release.yml` web image
+(registered at issuance); `npm audit` triage (5 pre-existing vulns,
+registered at the 3b gate); `WEB_PORT` vs `GRAFANA_PORT` default
+collision — pick non-colliding defaults or document the override;
+unprivileged-port nginx variant (8080) if a hardened securityContext
+is ever required; the 4 moderate axe items (non-blocking) in an a11y
+hardening sweep.
