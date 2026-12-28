@@ -16,6 +16,15 @@ spring:
   flyway:
     enabled: true
     schemas: progress
+  kafka:
+    consumer:
+      # The @KafkaListener groupId placeholder must resolve in every booted
+      # context; the migration/API tests never consume (auto-startup below).
+      group-id: progress-test-consumer
+    listener:
+      # Tests that need the real listener (SubmissionConsumerIntegrationTest)
+      # flip this via DynamicPropertySource + a Kafka Testcontainer.
+      auto-startup: false
   jpa:
     open-in-view: false
     hibernate:

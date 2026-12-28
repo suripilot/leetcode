@@ -118,3 +118,157 @@ probe script + output, out-of-scope follow-ups as proposals only.
 CHECKLIST P4b tracker row → `replied`; commit; **do not push**. The
 Supervisor then records the Phase 4 acceptance verdict in the umbrella
 brief. Conflicts: STOP → Reply → clean tree.
+
+### Unit 1 Reply — submission consumer, dedupe, streaks, read API (2026-12-27)
+
+**Unit 1 scope landed:** Kafka consumer + dedupe + streak semantics +
+migration V3 + read API (`summary` + per-problem) + tests + RUNBOOK/
+CHECKLIST. **AC7 bookmark/note CRUD REST deferred to unit 2** (entities,
+repositories, DTOs and `NoteRequest` validation exist as audited WIP; no
+bookmark/note endpoints are exposed yet). No phase box ticked, no gate
+verdict written, nothing pushed. One local commit on `master`.
+
+#### Decisions & deviations
+
+1. **Per-problem for a never-attempted problem → 200 with `status` null**
+   (not 404). The umbrella D7 default ("status null/ATTEMPTED per your
+   model — document") and the `ProblemProgressResponse` javadoc agree;
+   progress holds no problem catalog (no cross-DB reads), so an unknown
+   problem id is indistinguishable from a never-attempted one. Documented
+   in the `ProgressController` javadoc; asserted by
+   `ProgressApiIntegrationTest.perProblemDefaultsForANeverAttemptedProblem`.
+2. **Route collision:** the literal `summary` segment wins over the
+   `{problemId}` variable (Spring pattern specificity); a non-UUID literal
+   (`/api/v1/progress/notes`) is a 400 UUID-conversion failure, not a
+   summary hit. Asserted by `literalSummaryWinsOverTheProblemIdVariable`.
+3. **Test wiring:** `src/test/resources/application.yml` sets
+   `spring.kafka.listener.auto-startup: false` + `group-id:
+   progress-test-consumer` so migration/API contexts boot without Kafka;
+   `SubmissionConsumerIntegrationTest` flips auto-startup via
+   `DynamicPropertySource` + Kafka Testcontainer. Kafka Testcontainers:
+   `apache/kafka:4.3.1` only (pom comment: 3.9.x rejects Testcontainers
+   2.0.5's listener scheme).
+4. **Backlog caveat resolved in the opposite direction (live):** the P4a
+   probe backlog did NOT replay on first boot — Kafka's 7-day retention
+   had already deleted it. Topic `submission-events` log-start offset 8 /
+   log-end offset 9; the 8 events from 2026-12-20 (offsets 0–7) are gone,
+   only the demo event (offset 8) remained. The fresh group consumed
+   exactly one event, so the before/after delta is clean. The RUNBOOK
+   still documents first-boot backlog behavior for environments where a
+   backlog exists.
+
+#### AC5 evidence
+
+- **Unit:** `StreakCalculatorTest` 5/5 — same-day no-op, yesterday +1,
+  gap reset to 1, first solve, longest = max.
+- **Integration** (`mvn.cmd -B -ntp -pl services/progress -am test
+  "-DexcludedGroups=" "-Dgroups=integration"`): progress module **13/13**
+  green — `ProgressApiIntegrationTest` 8 (summary defaults/owner
+  scoping, per-problem defaults/own state + bookmark, route collision,
+  401 unauthenticated ×2, 403 without `PROBLEM_VIEW` ×2),
+  `ProgressMigrationIntegrationTest` 1 (Flyway V1–V3, 7 tables incl.
+  `bookmark`/`note`/`consumer_dedup`), `SubmissionConsumerIntegrationTest`
+  3 (ACCEPTED → state+streak; WRONG_ANSWER → attempt-only, streak
+  untouched; duplicate `eventId` applied once),
+  `SubmissionEventConsumerTraceIntegrationTest` 1 (traceparent
+  continuation: hand-built SDK + `InMemorySpanExporter`, MDC capture via
+  a subclassed applier, real Kafka record with an injected traceparent
+  header — `OutboxRelayIntegrationTest` precedent). `common-events`
+  `OutboxRelayIntegrationTest` 2/2 via `-am`.
+- **Dedupe method (documented):** redelivery is simulated at the IT level
+  — the same `eventId` is published twice through a real Kafka producer
+  and the applier transaction is asserted to run once
+  (`duplicateEventIdIsAppliedOnlyOnce`). Live redelivery/Tempo trace-id
+  probes deferred to the slice gate (unit 2) together with the AC7
+  probes; the ITs are the binding AC5 evidence per the brief's wording.
+- **Live E2E (fresh user — trivially possible via register + MailHog
+  verify):** probe script `live-demo.ps1`, transcript
+  `live-demo-transcript.txt` under
+  `C:\Users\Home\AppData\Local\Temp\opencode\p4b-u1\`. Raw output:
+
+  ```text
+  === 1. REGISTER fresh demo user p4b-demo-20261227201951@leetcode150.dev ===
+  {"userId":"3ef91315-8d6f-4a85-a124-b27b369bd9ac","email":"p4b-demo-20261227201951@leetcode150.dev"}
+  register HTTP 201
+  === 2. WAIT for verification mail (MailHog :8025) ===
+  verifyToken found: True (attempt 0)
+  === 3. VERIFY email ===
+  verify-email HTTP 204
+  === 4. LOGIN ===
+  login userId: 3ef91315-8d6f-4a85-a124-b27b369bd9ac roles: FREE_USER
+  === 5. SUMMARY BEFORE (fresh user) ===
+  {"solvedCount":0,"attemptedCount":0,"currentStreak":0,"longestStreak":0,"lastActiveDate":null}
+  before HTTP 200
+  === 6. SUBMIT correct Two Sum ===
+  submissionId: 5a63088d-cbcc-43d9-a3f8-7c07aecc0c15 status: QUEUED
+  === 7. POLL to terminal ===
+  terminal status: COMPLETED verdict: ACCEPTED
+  === 8. WAIT for consumer lag (8s) ===
+  === 9. SUMMARY AFTER ===
+  {"solvedCount":1,"attemptedCount":1,"currentStreak":1,"longestStreak":1,"lastActiveDate":"2026-12-28"}
+  after HTTP 200
+  === 10. PER-PROBLEM ===
+  {"problemId":"00000002-0000-4000-8000-00000000002c","status":"SOLVED","attempts":1,"acceptedCount":1,"solvedAt":"2026-12-28T02:19:56.009911Z","lastSubmittedAt":"2026-12-28T02:19:56.009911Z","bookmarked":false}
+  per-problem HTTP 200
+  === 11. 401 probe (no Authorization) ===
+  no-auth HTTP 401
+  no-auth per-problem HTTP 401
+  ```
+
+  **Delta verdict:** `solvedCount` 0→1, `attemptedCount` 0→1,
+  `currentStreak` 0→1, `longestStreak` 0→1, `lastActiveDate`
+  null→2026-12-28 (UTC day — server clock was 2026-12-27 20:19 CST =
+  2026-12-28 02:19 UTC; streak-timezone UTC per D7). The consumer applied
+  the ACCEPTED event inside the 8-second window. Kafka topic shows the
+  event at offset 8 with `correlationId` + the group at lag 0.
+
+#### AC8 evidence
+
+- **Full-reactor unit:** `mvn.cmd -B -ntp test` → **160/160** green
+  (baseline 155 + 5 new streak tests): 7 (common-events) + 2
+  (common-security) + 10 (common-web) + 4 (gateway) + 55 (identity) + 12
+  + 14 + 13 + 38 (services) + 5 (progress). `unit-full-reactor.log`.
+- **F12 replay:** progress V1–V3 against throwaway `postgres:17-alpine`
+  (:55432), `ON_ERROR_STOP=1` — all three files exit 0; `\dt progress.*`
+  = 7 tables (`user_problem_state`, `streak`, `topic_mastery`,
+  `outbox_event`, `bookmark`, `note`, `consumer_dedup`); sanity counts
+  all 0. Container removed afterwards.
+- **Helm:** 9/9 app charts render exit 0 + `library-chart` exit 0 (no
+  chart changes in this unit).
+- **Hygiene:** TODO/FIXME/XXX = 0 under `services/progress/src`; no
+  cross-DB FKs (V3 remote ids only, comment-stated); secrets Vault-only
+  (`VAULT_TOKEN` env); correlation id → MDC + span attribute via
+  `common-web CorrelationIds` in the consumer; `X-Correlation-Id` echoed
+  by the common-web filter on the read API.
+- **Scope:** diff touches only `services/progress/**`,
+  `config-repo/progress.yaml`, `docs/RUNBOOK.md`, `docs/CHECKLIST.md`,
+  this brief. `services/execution/**`, `services/learning/**`,
+  `sandbox-image/**`, compose, helm, init scripts untouched.
+- Full-reactor INTEGRATION re-run deferred to the slice gate (unit 2);
+  module integration green as above.
+
+#### Files (unit 1)
+
+- New: `internal/web/ProgressController.java`; tests
+  `ProgressApiIntegrationTest`, `SubmissionConsumerIntegrationTest`,
+  `SubmissionEventConsumerTraceIntegrationTest`, `TestJwksServer`,
+  `internal/StreakCalculatorTest`.
+- Modified: `ProgressMigrationIntegrationTest` (V3 expectations),
+  `src/test/resources/application.yml` (kafka test defaults),
+  `pom.xml` (+common-events, +testcontainers-kafka,
+  +opentelemetry-sdk-testing — WIP), `config-repo/progress.yaml`
+  (+spring.kafka consumer block — WIP), `docs/RUNBOOK.md` (progress
+  consumer & read API section), `docs/CHECKLIST.md` (tracker row).
+- Committed as audited WIP alongside: `api/` DTOs (incl. bookmark/note
+  DTOs for unit 2), `internal/` domain (entities, repositories,
+  `StreakCalculator`, `SubmissionEventApplier`,
+  `SubmissionEventConsumer`, configuration), V3 migration.
+
+#### Follow-ups (proposals only, out of unit 1 scope)
+
+- Unit 2: AC7 bookmark/note CRUD REST + validation ACs + route-collision
+  extension (`notes` literal), live dedupe/Tempo probes, full-reactor
+  integration re-run.
+- `api/BookmarkResponse.java`, `api/NoteRequest.java`,
+  `api/NoteResponse.java` are committed but not yet referenced by any
+  controller (WIP for unit 2).

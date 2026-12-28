@@ -1,3 +1,17 @@
 leetcode150:
   progress:
+    # Streak day boundaries are computed in this zone (decision D7).
     streak-timezone: UTC
+
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    consumer:
+      # Durable state consumer (decision D7): one group, String payloads,
+      # earliest so events published while progress was down are still applied
+      # (dedupe makes replays safe). Offsets are committed after the listener
+      # transaction commits (Spring Kafka default: no auto-commit).
+      group-id: progress-submission-consumer
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest

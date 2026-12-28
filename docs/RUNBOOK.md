@@ -354,6 +354,37 @@ curl.exe -s -H "Authorization: Bearer $tok" "http://localhost:8080/api/v1/submis
 curl.exe -s -X POST http://localhost:8080/api/v1/executions -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -d '{\"problemId\": \"00000002-0000-4000-8000-00000000002c\", \"language\": \"java\", \"code\": \"class Solution { public int[] twoSum(int[] nums, int target) { return new int[] { 0, 1 }; } }\"}'
 ```
 
+### Progress consumer & read API (P4b unit 1)
+
+`progress` consumes `submission-events` (group `progress-submission-consumer`,
+`auto-offset-reset: earliest` — events published while progress was down are
+still applied; dedupe via `progress.consumer_dedup` makes replays safe) and
+maintains `user_problem_state` + `streak` (UTC day boundaries per
+`leetcode150.progress.streak-timezone`, decision D7). Offsets commit only
+after the listener transaction commits, so a crash between apply and commit
+redelivers — the dedupe table absorbs it. Ops notes:
+
+- **Backlog on first boot:** a fresh consumer group replays the full
+  `submission-events` backlog (earliest). If the stack was used before the
+  progress consumer existed, expect pre-existing ACCEPTED submissions to
+  land as solved state on first start — verify `GET
+  /api/v1/progress/summary` deltas against expectations, not absolutes.
+- **Dedupe table growth:** `progress.consumer_dedup` rows are inserted per
+  consumed eventId; safe to prune older-than-retention rows manually
+  (`DELETE FROM progress.consumer_dedup WHERE processed_at < now() -
+  interval '90 days'`), but pruning removes replay protection for events
+  older than the prune window.
+- **Read API** (`/api/v1/progress/**` via gateway → progress :8086,
+  authority `PROBLEM_VIEW`):
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /api/v1/progress/summary` | owner-scoped solved/attempted counts + current/longest streak + last active date; zeros for an inactive user |
+| `GET /api/v1/progress/{problemId}` | owner-scoped state for one problem; never-attempted → 200 with `status` null + zeroed counters (decision D7); literal `summary` segment wins over `{problemId}` |
+
+Bookmark/note CRUD endpoints are NOT part of this slice (tables exist via
+V3; REST endpoints are a later unit).
+
 ### Windows vs Linux
 
 The sandbox hardening flag set is platform-agnostic; Docker Desktop serves

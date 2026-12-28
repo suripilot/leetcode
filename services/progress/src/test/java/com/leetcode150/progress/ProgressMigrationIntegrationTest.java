@@ -56,18 +56,19 @@ class ProgressMigrationIntegrationTest {
         try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(),
                 POSTGRES.getUsername(), POSTGRES.getPassword())) {
 
-            // History table exists and V1-V2 all applied successfully.
-            assertEquals(List.of("1", "2"),
+            // History table exists and V1-V3 all applied successfully.
+            assertEquals(List.of("1", "2", "3"),
                     queryColumn(connection,
                             "select version from progress.flyway_schema_history where type = 'SQL' order by installed_rank"));
             assertEquals(0, queryCount(connection,
                     "select count(*) from progress.flyway_schema_history where success = false"));
 
-            // V1 baseline tables + V2 outbox table exist.
+            // V1 baseline tables + V2 outbox table + V3 bookmark/note/dedup
+            // tables (brief P4b) exist.
             List<String> tables = queryColumn(connection,
                     "select table_name from information_schema.tables where table_schema = 'progress'");
             assertTrue(tables.containsAll(List.of("user_problem_state", "streak", "topic_mastery",
-                    "outbox_event", "flyway_schema_history")),
+                    "outbox_event", "bookmark", "note", "consumer_dedup", "flyway_schema_history")),
                     "progress schema tables: " + tables);
         }
     }
