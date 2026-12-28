@@ -184,6 +184,14 @@ run/submit/draft-save + hints panel) is unit-3 scope per the U3 row and the
 unit-1 gate note; unit 2 delivers sections A–E, G (read-only), H, I with
 zero placeholder code. Recorded in `docs/briefs/P5-u2-catalog-learning.md`.
 
+Unit-3 clarifications (Supervisor, 2026-12-27, recorded in
+`docs/briefs/P5-u3-workspace-dashboard.md`): **S2** bookmarks/notes CRUD
+render on the LEARNING page (the progress API has no cross-problem list
+endpoint; backend frozen in Phase 5) — the dashboard carries summary +
+streak + Two Sum state + submission history. **S3** Monaco must be
+npm-bundled (no CDN loader) in its own async chunk. **S4** starter code
+carries no TODO/FIXME/XXX words (hygiene sweep).
+
 ## Binding design decisions
 
 - **D1 — Location:** `frontend/` at the repo root (plan § Maven structure).
@@ -298,7 +306,7 @@ Supervisor pushes.**
 | --- | --- | --- |
 | 1 | `docs/briefs/P5-u1-scaffold-auth.md` | **gate PASS** (2026-12-27) on `6e7ece1` |
 | 2 | `docs/briefs/P5-u2-catalog-learning.md` | **gate PASS** (2026-12-27) on `267aef7` |
-| 3 | `docs/briefs/P5-u3-workspace-dashboard.md` | not yet issued |
+| 3 | `docs/briefs/P5-u3-workspace-dashboard.md` | issued — dispatch pending |
 | 4 | `docs/briefs/P5-u4-delivery-e2e.md` | not yet issued |
 
 ## Phase 5 acceptance verdict

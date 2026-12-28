@@ -108,6 +108,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P5 | 5 — Frontend | **issued 2026-12-27** — sliced into 4 units (user direction: smallest unit first): u1 scaffold+auth, u2 catalog+learning+viz, u3 workspace+dashboard, u4 delivery+E2E+a11y; umbrella carries the audit + decisions D1–D9 | `docs/briefs/P5-frontend.md` (shared registry) |
 | P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **gate PASS (2026-12-27)** on `6e7ece1` — Supervisor independent re-runs: lint/tsc/test/build exit 0, vitest 39/39 (7 files), OWN fresh-user probe through :5173 all green (unauth 401 -> register 201 -> MailHog 43-char token -> verify 204 -> login 200 -> categories 200, count sum 150), correlation echo exact, refresh family rotation + 401-on-reuse proven, hygiene sweeps clean (TODO hit = UUID template false positive); verdict in the brief § Gate verdict | `docs/briefs/P5-u1-scaffold-auth.md` |
 | P5-u2 | 5 unit 2 — catalog (roadmap) + learning page + visualization renderer | **gate PASS (2026-12-27)** on `267aef7` — Supervisor independent re-runs: lint/tsc/build/prettier exit 0, vitest **108/108** (14 files, 69 new), OWN fresh-user probe through :5173 all green (categories 23/150, filtered 5/9/2, two-sum 8 content keys v1, steps 5 actions scan,lookup,record,scan,lookup, 3sum null, ghost slug 404, bad difficulty 400), correlation echo exact x2, lazy chunks, hygiene clean (0 Monaco imports/TODO/any/secrets/execution-calls); mode table verbatim; verdict in the brief § Gate verdict | `docs/briefs/P5-u2-catalog-learning.md` |
+| P5-u3 | 5 unit 3 — Monaco workspace (section F) + progress/notes + dashboard | **issued 2026-12-27** — Implementer dispatch pending; run/submit/poll + drafts + verdict rendering, bookmark/notes CRUD on the learning page (S2), dashboard summary/streak/Two Sum/history; clarifications S2–S4; AC1–AC7 | `docs/briefs/P5-u3-workspace-dashboard.md` |
 
 ## Phase status
 
@@ -158,7 +159,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2 gate PASS; unit 3 next)
+## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2 gate PASS; P5-u3 issued, dispatch pending)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -300,6 +301,18 @@ it at "issued"). Probe-side artifact: first gate probe passed `-Headers`
 **Next action:** issue unit-3 brief (`docs/briefs/P5-u3-workspace-dashboard.md`
 - Monaco workspace/section F + run/submit/poll + submission history +
 dashboard with bookmarks/notes CRUD), dispatch Implementer.
+
+**UPDATE (P5-u3 issued, 2026-12-27):** unit-3 brief issued after a full
+audit of the execution + progress APIs (SubmissionRequest 202 shapes with
+`submissionId` on BOTH endpoints, QUEUED/RUNNING/COMPLETED/FAILED + five
+verdicts, null-while-pending result fields, mode-unfiltered history list,
+ProgressStatus ATTEMPTED/SOLVED/null, bookmark idempotency, notes
+`noteId` + 1–4000 bound, RUNBOOK judging contract `class Solution` +
+camelCase slug method, known-good demo payloads). Clarifications recorded:
+S2 bookmarks/notes on the learning page (no cross-problem list endpoint;
+backend frozen), S3 Monaco npm-bundled/no CDN/own chunk, S4 starter code
+TODO-word-free. **Next action:** dispatch the unit-3 Implementer (fresh
+subagent), then independent gate.
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
