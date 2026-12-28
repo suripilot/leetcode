@@ -105,6 +105,8 @@ appended to the same file under `## Reply`. Lifecycle:
 | P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). **Phase verdict recorded: PASS-WITH-FINDINGS (2026-12-27)** - umbrella brief § Phase 4 acceptance verdict; F15 carried (non-blocking) | `docs/briefs/P4-execution-progress.md` (shared registry) |
 | P4a | 4a - Execution core (API/worker/sandbox/judging content) | **gate PASS-WITH-FINDINGS (2026-12-20)** - gate final verdict on `15d8442`: unit **155** green (`unit-final.log`), full-reactor integration **79** green (`integration-final.log`), F12 replay V1–V2 clean, helm 9/9, hygiene/scope clean; F14/F16 fixed rev 3/4 (worker Running), F17/F18 fixed rev 5 (LEARNING_URI + gateway beforeCommit; gateway errors 0); fail-fast demo bad image → exit 1 explicit preflight cause, restored Running; live probes five verdicts ACCEPTED/WA/CE/TLE/RE (curlExit 0), hidden-leak 0 + fixed message, RUN mode 3 visible/0 leak, 401/404/400/400/422, pagination envelope, gateway internal 401/404 + direct 401/200; outbox 8 PUBLISHED + 8 Kafka `submission.completed` events incl. gate correlationIds + `traceparent`; F4a closed; non-blocking follow-ups F15, F9 note, preflight message polish | `docs/briefs/P4a-execution-core.md` |
 | P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **gate-PASS; units 1–3 complete (2026-12-27); Phase 4 closed** — re-sliced into 3 units (user-directed); unit 1 landed `abe4d96` (consumer + dedupe + streaks + V3 + read API summary/per-problem): Supervisor re-ran unit **160/160**, module IT **13/13** (+common-events 2/2), F12 V1–V3 clean, helm 10/10, hygiene clean, independent fresh-user live probe (0→1 solved/streak; DB dedup 1→2; Kafka lag 0; traceparent header). Unit 2 landed `e9d4e93` (bookmark/note CRUD + validation + route-collision): Supervisor re-ran unit **164/164**, module IT **24/24** (+common-events 2/2), full-reactor IT **102/102**, F12 n/a (no migration delta), hygiene clean, independent live probe (CRUD/idempotency/400/404/401 + boundary 4000/4001 live, dedupe replay `Skipped duplicate` with state unchanged, Tempo trace with 2 consume spans, lag 0). Unit 3 slice-gate polish (Supervisor-run, verification-only): helm 10/10, F12 5/5-file replay clean, hygiene 0/0, full live probe matrix green (five verdicts w/ submissionIds, hidden-leak 0, RUN 202+poll, 401/400x3/404/422, gateway-internal 401, AC5/AC7/AC4 parity 21/21) - verdicts in the slice briefs + umbrella § Phase 4 acceptance verdict | `docs/briefs/P4b-progress.md` |
+| P5 | 5 — Frontend | **issued 2026-12-27** — sliced into 4 units (user direction: smallest unit first): u1 scaffold+auth, u2 catalog+learning+viz, u3 workspace+dashboard, u4 delivery+E2E+a11y; umbrella carries the audit + decisions D1–D9 | `docs/briefs/P5-frontend.md` (shared registry) |
+| P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **issued 2026-12-27** — Implementer dispatch pending; AC1–AC7 (scaffold green, vitest, live proxy journey through :5173, correlation, hygiene) | `docs/briefs/P5-u1-scaffold-auth.md` |
 
 ## Phase status
 
@@ -155,7 +157,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED, gate PASS-WITH-FINDINGS; Phase 5 next)
+## Current resume point (2026-12-27 - Phase 4 CLOSED; P5 issued, unit 1 dispatch pending)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -212,6 +214,13 @@ findings; F15 carries into Phase 8.
 `docs/WORKFLOW.md` order. Demo-ready note: 150 problems browsable, but
 only Two Sum has published content/test cases for end-to-end execution
 (content authoring for the rest lands in Phase 7).
+
+**UPDATE (P5 issuance, 2026-12-27):** Phase 5 briefs issued - umbrella
+`docs/briefs/P5-frontend.md` (audit + decisions D1–D9 + 4-unit slice) and
+`docs/briefs/P5-u1-scaffold-auth.md` (scaffold + API client + auth flow,
+AC1–AC7). Next: dispatch the unit-1 Implementer (fresh subagent), then
+independent gate. Plan-wording note: minikube stays down (standing rule);
+E2E runs against compose only.
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
