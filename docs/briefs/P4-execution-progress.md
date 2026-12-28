@@ -11,7 +11,9 @@
   for both slices: verified current state, binding decisions D1–D8,
   requirements. Each slice brief adds its own scope, acceptance
   criteria, and verification commands — a slice session reads this file
-  AND its slice brief end to end.
+  AND its slice brief end to end. **Phase 4 CLOSED 2026-12-27 — verdict
+  PASS-WITH-FINDINGS** (§ Phase 4 acceptance verdict; slices P4a `15d8442`
+  + P4b all gated; F15 carried to Phase 8).
 
 ## Precondition — SATISFIED (2026-12-20)
 

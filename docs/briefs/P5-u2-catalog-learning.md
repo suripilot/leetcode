@@ -2,7 +2,7 @@
 
 - Phase: 5 slice unit 2 (of 4) — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: gate PASS (2026-12-27)
+- Status: **GATE PASS 2026-12-27** (verdict below)
 - Read together with: `docs/briefs/P5-frontend.md` (umbrella — decisions
   D1–D9, phase-gate criteria). Unit 1 (`P5-u1-scaffold-auth.md`, gate PASS
   on `6e7ece1`) delivered the scaffold, API client, auth store, shell,

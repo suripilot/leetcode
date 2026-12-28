@@ -2,15 +2,11 @@
 
 - Phase: 4 slice A (of 2) — Execution + Progress
 - Issued: 2026-12-20 by Supervisor (revision 1 split of P4)
-- Status: **parked — replied** (2026-12-20): the revision-2
-  finish-and-verify session completed the slice; everything committed
-  at `3bf060d` (Reply below, lines 298–561). Unit suite green
-  full-reactor (153 tests); integration evidence is module-level
-  (exec4: containment 4/4 + API 17/17; kafka-race-fix2: 2/2); the
-  full-reactor integration run was interrupted at park (partial logs
-  preserved under `...\p4a\`). Gate pending: stack rebuild +
-  `ldb_execution` + Vault re-seed + live probes + independent re-runs +
-  verdict (division of labour per § Supervisor revision 2)
+- Status: **gate-PASS-WITH-FINDINGS (2026-12-20)** — final verdict below
+  (§ Gate verdict - P4a final, on `15d8442`); F14/F16 fixed rev 3/4,
+  F17/F18 fixed rev 5; F15 carried to Phase 8 (open). Phase 4 umbrella
+  verdict: `docs/briefs/P4-execution-progress.md` § Phase 4 acceptance
+  verdict (PASS-WITH-FINDINGS, 2026-12-27).
 - Read together with: `docs/briefs/P4-execution-progress.md` (the
   shared registry: verified current state, binding decisions D1–D8,
   requirements — read it end to end first) and

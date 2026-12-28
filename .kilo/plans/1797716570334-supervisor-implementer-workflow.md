@@ -1,15 +1,21 @@
 # Supervisor / Implementer Agent Workflow + Remaining Build-Out Plan
 
-## Status (2026-12-20, verified)
+## Status (2026-12-27, verified)
 
-- Deliverable 1 COMPLETE: `.kilo/agent/supervisor.md`, `.kilo/agent/implementer.md`,
-  `docs/WORKFLOW.md`, CHECKLIST gate/checklist extension, ADR-006 registry correction.
-- Loop position: **step 3 (Implement)** — brief `docs/briefs/P2-identity-rbac.md` is
-  `issued`; next action is an Implementer session picking it up (handoff prompt provided
-  in chat), then Supervisor gate verification (step 4), then Phase 2.5 brief.
-- Housekeeping: workflow assets + brief are untracked — commit them (optionally as a
-  standalone commit) before the Implementer starts so its diff stays clean.
-- Remaining phases (each = brief → implement → gate): 2 → 2.5 → 3 → 4 → 5 → 6 → 7 → 8.
+- Deliverable 1 COMPLETE and unchanged since issuance: `.kilo/agent/supervisor.md`,
+  `.kilo/agent/implementer.md`, `docs/WORKFLOW.md`, CHECKLIST gate/checklist
+  extension, ADR-006 registry correction.
+- Loop position: **step 5 (Advance)** — phases 1, 2, 2.5, 3, 4 and 5 are
+  all gated. Live ledger: `docs/CHECKLIST.md` (phase status + findings
+  F1–F21); latest verdict: Phase 5 Frontend **PASS** (umbrella
+  `docs/briefs/P5-frontend.md` § Phase 5 acceptance verdict, 2026-12-27).
+  Next brief: Phase 6 — Notification + Analytics (audit-first).
+- Readiness snapshots (WORKFLOW step 5, every 3 phases): delivered for
+  Phase 3 (`docs/readiness-snapshot-2026-12-20.md`); next due at the
+  Phase 6 gate.
+- Open findings (all Phase 8 hardening lane): F15, F19, F20, F21. Next
+  free ADR: **ADR-011**.
+- Remaining phases (each = brief → implement → gate): 6 → 7 → 8.
 
 ## Context
 

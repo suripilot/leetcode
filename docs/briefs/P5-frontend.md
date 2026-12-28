@@ -2,7 +2,9 @@
 
 - Phase: 5 — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: issued (unit-sliced; unit 1 brief: `docs/briefs/P5-u1-scaffold-auth.md`)
+- Status: **PHASE CLOSED — verdict PASS 2026-12-27** (verdict in § Phase 5
+  acceptance verdict; units u1/u2/u3a/u3b/u4 all gate-PASS; F19–F21
+  registered, Phase 8 lane)
 
 ## Precondition — SATISFIED (2026-12-27)
 

@@ -2,7 +2,7 @@
 
 - Phase: 5 slice unit 1 (of 4) — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: replied
+- Status: **GATE PASS 2026-12-27** (verdict below)
 - Read together with: `docs/briefs/P5-frontend.md` (umbrella — verified
   state, decisions D1–D9, unit slicing). Its audit facts are binding; this
   brief repeats only what unit 1 needs.

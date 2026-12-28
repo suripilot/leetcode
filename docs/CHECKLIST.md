@@ -580,7 +580,8 @@ validation-400 shape, **F20** npm audit triage + release.yml web image,
 **F21** WEB_PORT/GRAFANA_PORT default collision. Phase box ticked; P5
 tracker row + resume point updated. **Next action:** Phase 6
 (Notification + Analytics) audit-first brief per `docs/WORKFLOW.md`
-order.
+order (readiness snapshot due at the Phase 6 gate per WORKFLOW step 5 —
+last delivered `docs/readiness-snapshot-2026-12-20.md` for Phase 3).
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
