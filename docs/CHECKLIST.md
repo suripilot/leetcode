@@ -109,7 +109,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **gate PASS (2026-12-27)** on `6e7ece1` — Supervisor independent re-runs: lint/tsc/test/build exit 0, vitest 39/39 (7 files), OWN fresh-user probe through :5173 all green (unauth 401 -> register 201 -> MailHog 43-char token -> verify 204 -> login 200 -> categories 200, count sum 150), correlation echo exact, refresh family rotation + 401-on-reuse proven, hygiene sweeps clean (TODO hit = UUID template false positive); verdict in the brief § Gate verdict | `docs/briefs/P5-u1-scaffold-auth.md` |
 | P5-u2 | 5 unit 2 — catalog (roadmap) + learning page + visualization renderer | **gate PASS (2026-12-27)** on `267aef7` — Supervisor independent re-runs: lint/tsc/build/prettier exit 0, vitest **108/108** (14 files, 69 new), OWN fresh-user probe through :5173 all green (categories 23/150, filtered 5/9/2, two-sum 8 content keys v1, steps 5 actions scan,lookup,record,scan,lookup, 3sum null, ghost slug 404, bad difficulty 400), correlation echo exact x2, lazy chunks, hygiene clean (0 Monaco imports/TODO/any/secrets/execution-calls); mode table verbatim; verdict in the brief § Gate verdict | `docs/briefs/P5-u2-catalog-learning.md` |
 | P5-u3 | 5 unit 3 — Monaco workspace (section F) + progress/notes + dashboard | **re-sliced 3a/3b (2026-12-27)** — first implementer session exhausted its 128k context mid-run (groundwork uncommitted: `api/execution.ts`, `api/progress.ts`, queries/types/modes deltas; no commit, scope clean). **3a = workspace + execution — IMPLEMENTED + REPLIED 2026-12-27** (continuation session: checkpoint `fade742` protected the recovered green state; then lint/tsc/prettier/build exit 0, vitest 134/134, live AC3 journey through :5173 — register 201 → MailHog 43-char token → verify 204 → login 200 → exec 202 → COMPLETED WRONG_ANSWER w/ 3 visible rows → submit 202 → ACCEPTED → python 400 → unknown id 404, correlation echo exact; AC4 zero CDN in src/ + dist/ — MonacoEditor rewritten to a direct `monaco-editor` import because the @monaco-editor/react loader bundles an unreachable jsdelivr default; AC5 hygiene clean; monaco own chunk 3,303.70 kB + editor.worker 231.35 kB + java lang chunk 3.08 kB local, LearnProblemPage 42.86 kB = baseline 36.60 + 6.26 kB; evidence in the brief § Reply; **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `2136a40`: lint/tsc/test/prettier/build exit 0, vitest 134/134, OWN probe **18/18** through :5173 (RUN COMPLETED WRONG_ANSWER 3 rows → SUBMIT COMPLETED ACCEPTED 3/3 → python 400 → unknown 404 → correlation echo exact), CDN/TODO/any sweeps 0, deviation 1 (direct monaco import, no loader layer) ACCEPTED, F19 candidate noted (identity validation-400 shape); verdict in the brief § Gate verdict), **3b = progress/notes + dashboard — IMPLEMENTED + REPLIED 2026-12-27** (ProgressNotesPanel on the learning page for ALL problems incl. content-null + DashboardPage replacement + unused `@monaco-editor/react`/`loader` deps dropped; lint/tsc/test/prettier/build exit 0, vitest 157/157 (23 new over 134), live AC3 probe ALL GREEN through :5173, DashboardPage chunk 7.17 kB lazy w/ 0 monaco, LearnProblemPage 41.69 kB = baseline −1.17 kB; evidence in the 3b brief § Reply; awaiting independent gate → **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `8e4f31a`: toolchain exit 0, vitest 157/157 (17 files), OWN probe **35/35** through :5173 first-run clean (summary zeros → status null → bookmark 200/204 → notes 201/200/4001→400/204/unknown→404 → SUBMIT ACCEPTED → SOLVED + solvedCount 1 → history SUBMIT/ACCEPTED → corr echo exact), sweeps 0 (TODO/CDN/any/lockfile-entries; UUID hits = test fixtures only, runtime resolves by slug), DashboardPage 7.17 kB lazy 0 monaco, LearnProblemPage 41.69 kB (−1.17 vs baseline), all 3 deviations accepted, npm-audit observation → Phase 8 lane; verdict in the brief § Gate verdict); original u3 brief remains the shared fact source; P4b precedent | `docs/briefs/P5-u3a-workspace.md` |
-| P5-u4 | 5 unit 4 — delivery (Dockerfile/nginx/compose web/helm web/CI) + E2E + a11y + RUNBOOK | **IMPLEMENTED + REPLIED 2026-12-27** — Dockerfile.web (node:24-alpine → pinned nginx:alpine) + nginx vhost (SPA fallback, `/api/` proxy, Origin strip: register 403→201 proven), compose `web` (`full` profile, `${WEB_PORT:-3000}:80`, wget healthcheck), standalone helm web chart (library chart hardcodes Java actuator probes; dev/staging/prod overlays render exit 0), additive CI `frontend` job (js-yaml parse exit 0), Playwright E2E vs :3000 **2/2 passed 18.1s** (full Two Sum journey incl. MailHog token fetch; axe **0 serious/critical** on all 6 pages, 4 moderate logged), RUNBOOK `## Phase 5 — Frontend` section, full-reactor `mvn test` BUILD SUCCESS **164** unit tests, frontend toolchain exit 0 + vitest **157/157**; evidence in the brief § Reply; awaiting independent gate; release.yml web image + npm audit triage remain registered follow-ups (Phase 8 lane) | `docs/briefs/P5-u4-delivery-e2e.md` |
+| P5-u4 | 5 unit 4 — delivery (Dockerfile/nginx/compose web/helm web/CI) + E2E + a11y + RUNBOOK | **IMPLEMENTED + REPLIED 2026-12-27** — Dockerfile.web (node:24-alpine → pinned nginx:alpine) + nginx vhost (SPA fallback, `/api/` proxy, Origin strip: register 403→201 proven), compose `web` (`full` profile, `${WEB_PORT:-3000}:80`, wget healthcheck), standalone helm web chart (library chart hardcodes Java actuator probes; dev/staging/prod overlays render exit 0), additive CI `frontend` job (js-yaml parse exit 0), Playwright E2E vs :3000 **2/2 passed 18.1s** (full Two Sum journey incl. MailHog token fetch; axe **0 serious/critical** on all 6 pages, 4 moderate logged), RUNBOOK `## Phase 5 — Frontend` section, full-reactor `mvn test` BUILD SUCCESS **164** unit tests, frontend toolchain exit 0 + vitest **157/157**; evidence in the brief § Reply; **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `b070560`: toolchain exit 0 + vitest 157/157, OWN E2E **2/2 passed 22.1s** vs :3000 (axe 0 serious/critical x6 pages), AC2 probes green (web healthy ~3s, SPA fallback 200, /api proxy 401, gateway :8080 unchanged, asset cache immutable; Grafana stopped/restore per the RUNBOOK collision note; 22 containers restored), helm web + 3 overlays exit 0 + gateway spot-render, ci.yml parse + compose config validate, scope 34 files in-set + ZERO backend files across Phase 5, all 7 deviations accepted (standalone chart, Origin strip, port collision, security contexts, ingress off, .monaco-editor exclusion, a11y src touches); verdict in the brief § Gate verdict; release.yml web image + npm audit triage remain registered follow-ups (Phase 8 lane) | `docs/briefs/P5-u4-delivery-e2e.md` |
 
 ## Phase status
 
@@ -160,7 +160,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2+u3a+u3b gate PASS; P5-u4 IMPLEMENTED + REPLIED, gate pending)
+## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2+u3a+u3b+u4 gate PASS; Phase 5 verdict next)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -474,6 +474,31 @@ docker-compose.yml/RUNBOOK/mvn logs whole; checkpoint-commit first;
 compose web up/down ONLY (the other 22 containers untouched).
 **Next action:** dispatch the u4 Implementer (fresh subagent, frugal
 prompt); independent gate; then Phase 5 verdict.
+
+**UPDATE (u4 GATE PASS, 2026-12-27):** independent gate on `b070560`
+(checkpoint `2220a8f`; Supervisor, evidence `Temp\opencode\p5-u4-gate\`):
+scope verified (34 files in-set; **zero backend files across all of
+Phase 5** - the unit-gate regression proof; full unit+integration re-run
+reserved for the phase verdict per D9); toolchain re-run ALL exit 0
+(vitest 157/157, e2e/** not collected); OWN live AC2 re-verification
+(Grafana temporarily stopped per the RUNBOOK WEB_PORT/GRAFANA_PORT
+collision note, restored after; 22 containers): web healthy ~3s, root
+200, deep link 200, /api proxy -> gateway 401, gateway :8080 unchanged,
+asset Cache-Control immutable; OWN E2E re-run **2/2 passed 22.1s** - axe
+0 serious/critical on all six pages (4 moderate logged, matching the
+implementer exactly); helm web + dev/staging/prod overlays + gateway
+spot-render all exit 0 (standalone-chart decision accepted - library
+chart hardcodes /actuator/health); ci.yml js-yaml parse exit 0 + compose
+config validates; RUNBOOK section placement + troubleshooting verified.
+All 7 deviations ACCEPTED (standalone chart; empty security contexts -
+nginx root-master posture; ingress off - gateway owns the host; Origin
+strip at the proxy - sound CORS-allow-list workaround, proven; port
+collision parameterized + documented; .monaco-editor exclusion; WCAG-
+justified a11y src touches). Observation (non-blocking): WEB_PORT=3000
+default collides with GRAFANA_PORT=3000 - Phase 8 lane. Dev server/compose
+hygiene clean. **Next action:** Phase 5 verdict - full-reactor unit +
+integration re-run, helm template 11/11 sweep, gate criteria 1-5, CHECKLIST
+phase box, then the Phase 6 brief.
 
 **UPDATE (u4 replied, 2026-12-27):** Implementer delivered unit 4
 (delivery + E2E + a11y + RUNBOOK): wip checkpoint `2220a8f` + final

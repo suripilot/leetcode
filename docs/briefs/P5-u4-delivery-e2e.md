@@ -2,7 +2,7 @@
 
 - Phase: 5 slice unit 4 (final unit of Phase 5) — Frontend delivery
 - Issued: 2026-12-27 by Supervisor
-- Status: issued
+- Status: **GATE PASS 2026-12-27** (verdict below)
 - Read together with: `docs/briefs/P5-frontend.md` (umbrella — decisions
   D1–D9 + phase gate criteria) and the 3a/3b briefs' gate verdicts. This
   brief is otherwise SELF-CONTAINED.
@@ -410,3 +410,66 @@ collision — pick non-colliding defaults or document the override;
 unprivileged-port nginx variant (8080) if a hardened securityContext
 is ever required; the 4 moderate axe items (non-blocking) in an a11y
 hardening sweep.
+
+## Gate verdict — P5-u4: PASS (2026-12-27, Supervisor)
+
+Independent re-runs on `b070560` (+ checkpoint `2220a8f`; tree clean):
+
+- **Scope:** 34 files (`20f8a66..b070560`), all within the permitted set
+  (frontend/**, compose web block, Dockerfile.web, nginx.conf, helm/web,
+  ci.yml, RUNBOOK, CHECKLIST, .dockerignore, brief). **Zero backend
+  files touched across ALL of Phase 5** (`7050c09..b070560`: only
+  frontend/docs + u4 delivery plumbing) — the unit-gate regression
+  proof; the full unit+integration re-run is reserved for the phase
+  verdict (D9).
+- **Toolchain (Supervisor re-run, `Temp\opencode\p5-u4-gate\`):**
+  lint / tsc / test / prettier / build ALL exit 0; vitest **157/157**
+  (17 files); `e2e/**` not collected by vitest.
+- **AC2 (Supervisor's OWN live re-verification):** Grafana temporarily
+  stopped per the RUNBOOK collision note; `web` healthy in ~3 s (image
+  reuse); root **200**; deep link `/learn/two-sum` **200** (SPA
+  fallback); `/api/v1/progress/summary` through the proxy → **401**
+  (gateway leg proven); gateway `:8080` direct → **401** (unchanged);
+  hashed asset **200** with `Cache-Control: max-age=31536000`. Teardown
+  clean: web removed, **Grafana restored (200 on :3000), 22 containers**.
+- **AC3/AC4 (Supervisor's OWN E2E run):** `npm run test:e2e` →
+  **2 passed (22.1 s)** — journey + a11y specs; axe **0 serious/critical
+  on all six pages** (1 moderate each on landing/learning/workspace/
+  dashboard; login/roadmap fully clean) — exact match with the
+  implementer's numbers.
+- **AC5:** `helm template` web chart + values-dev/staging/prod ALL exit
+  0; untouched gateway chart spot-render exit 0. **Standalone-chart
+  decision ACCEPTED** (library-chart hardcodes `/actuator/health`
+  probes — nginx has none; values shape mirrors the app charts).
+- **AC6:** ci.yml parses (js-yaml exit 0, real output); `frontend` job
+  additive (only EOF-newline artifact on the existing line); `docker
+  compose config` validates with `web` present (anchors merge cleanly).
+- **AC7:** RUNBOOK `## Phase 5 — Frontend` sits before `## Stop / reset`
+  with the port-collision note, E2E recipe, and troubleshooting
+  (incl. the Origin-strip do-not-remove warning); CHECKLIST row/header/
+  UPDATE done by the implementer; no phase box ticked, no verdict
+  written by the implementer.
+- **Reactor:** implementer's `mvn test` BUILD SUCCESS (16 modules, 164
+  unit tests) + the Supervisor's zero-backend-files scope proof above.
+- **Deviations reviewed — ALL ACCEPTED:** (1) standalone helm chart;
+  (2) empty pod/container security contexts (official nginx root-master
+  + unprivileged workers posture, commented in values); (3) ingress off
+  (gateway owns leetcode150.local; fronting decision deferred, recorded);
+  (4) **Origin strip** at the proxy boundary — sound: browsers attach
+  Origin even to same-origin POSTs and the gateway CORS allow-list would
+  403 them; through the vhost the SPA is same-origin so CORS is moot;
+  register-201 proof (implementer) + the Supervisor's 401-through-proxy
+  probe agree; (5) `WEB_PORT`/`GRAFANA_PORT` default collision — both
+  parameterized + RUNBOOK override documented; the Supervisor's re-run
+  exercised exactly that workaround; (6) `.monaco-editor` scan exclusion
+  (Monaco internals; the spatial-overflow contrast fix was applied
+  first); (7) a11y src touches (MonacoEditor theme, WorkspaceSection
+  stacking row + label, main.tsx palette, visualization cell/label
+  contrast) — all WCAG-justified with ratios, reviewed in the diff.
+- **Observation (non-blocking, Phase 8 lane):** default `WEB_PORT=3000`
+  collides with `GRAFANA_PORT=3000` when both profiles are up — RUNBOOK
+  documents the override; consider non-colliding defaults.
+
+**Verdict: PASS.** Phase 5 verdict next: full-reactor unit + integration
+re-run, `helm template` 11/11 sweep, gate criteria 1–5, then the Phase 6
+brief.
