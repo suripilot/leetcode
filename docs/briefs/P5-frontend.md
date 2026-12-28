@@ -297,7 +297,7 @@ Supervisor pushes.**
 | Unit | Brief | Status |
 | --- | --- | --- |
 | 1 | `docs/briefs/P5-u1-scaffold-auth.md` | **gate PASS** (2026-12-27) on `6e7ece1` |
-| 2 | `docs/briefs/P5-u2-catalog-learning.md` | issued — dispatch pending |
+| 2 | `docs/briefs/P5-u2-catalog-learning.md` | **gate PASS** (2026-12-27) on `267aef7` |
 | 3 | `docs/briefs/P5-u3-workspace-dashboard.md` | not yet issued |
 | 4 | `docs/briefs/P5-u4-delivery-e2e.md` | not yet issued |
 

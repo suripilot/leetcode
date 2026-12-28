@@ -2,7 +2,7 @@
 
 - Phase: 5 slice unit 2 (of 4) — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: issued
+- Status: gate PASS (2026-12-27)
 - Read together with: `docs/briefs/P5-frontend.md` (umbrella — decisions
   D1–D9, phase-gate criteria). Unit 1 (`P5-u1-scaffold-auth.md`, gate PASS
   on `6e7ece1`) delivered the scaffold, API client, auth store, shell,
@@ -383,5 +383,57 @@ Evidence: `C:\Users\Home\AppData\Local\Temp\opencode\p5-u2\`
 (`vitest-final2.log`, `lint-final2.log`, `build-final2.log`,
 `prettier-check.log`, `live-probe.log` + reusable `live-probe.ps1`,
 `gather.log` fixture survey).
+
+---
+
+## Gate verdict (Supervisor, 2026-12-27) — **PASS**
+
+Independently re-run on `267aef7` (tree clean; commit scope verified:
+`frontend/**` + CHECKLIST + this brief only — no backend/infra files):
+
+- **AC1 PASS** — Supervisor re-run: `npm run lint`, `npx tsc --noEmit`,
+  `npm run build`, `npx prettier --check .` all exit 0 (logs
+  `...\p5-u2-gate\{lint,tsc,build,prettier}.log`).
+- **AC2 PASS** — Supervisor re-run: **108/108 tests, 14 files** (matches
+  the Reply; 69 new over unit-1's 39, which stay green inside).
+- **AC3 PASS** — Supervisor's OWN fresh-user probe through `:5173`
+  (`gate-probe.ps1` + transcript under `...\p5-u2-gate\`): register 201 ->
+  MailHog 43-char token -> verify 204 -> login 200 (FREE_USER) ->
+  categories 200 (23, sum 150) -> filtered array-string+EASY 200 (5 items,
+  total 9, 2 pages) -> two-sum 200 (all 8 content keys, version 1, 4 checks,
+  2 approaches, 3 test cases) -> steps via the content's own stepsEndpoint
+  200 (array-hashmap v1, 5 steps: scan,lookup,record,scan,lookup) -> 3sum
+  200 (`content: null`) -> **ghost slug 404** with problem+json body ->
+  invalid difficulty **400** with the server's validation message.
+- **AC4 PASS** — live `curl -D` echoes exact on BOTH categories and
+  two-sum detail (sent == echoed, two distinct UUIDs); mocked correlation
+  assertions green in-suite.
+- **AC5 PASS** — Supervisor sweeps: 0 Monaco imports under `frontend/src`
+  (3 prose comments deferring it to unit 3); 0 TODO/FIXME/XXX; 0 `any`;
+  0 secrets; 0 execution-API calls; hardcoded-host hits are unit-1 MailHog
+  dev-note copy + one test URL-parse base (allowed).
+- **AC6 PASS** — lazy chunks in the build output: `ProblemsPage` 3.42 kB,
+  `LearnProblemPage` 36.60 kB; no Monaco chunk.
+- **AC7 PASS** — CHECKLIST tracker row -> replied + resume point + UPDATE
+  block in the same commit; no phase box ticked, no verdict written by the
+  Implementer. (Supervisor note: the brief's own `Status:` line was left at
+  "issued" by the implementer — corrected to "gate PASS" in this verdict
+  commit.)
+
+Spot-checks: `MODE_MAPPINGS` in `src/learning/modes.ts` implements the
+brief's six-mode table verbatim (pure data, Guided default, per-problem
+localStorage persistence); both documented deviations are sound (type
+aliases for TS2677 index-signature predicates; one test-fixture cast, no
+production type bent); `.prettierignore` keeps the byte-faithful API
+fixtures untouched.
+
+Probe-side artifact (not a finding): the Supervisor's FIRST gate-probe run
+passed `-Headers` (PowerShell alias syntax) to `curl.exe`, which rejected
+it — every authenticated call went out without the Bearer header. Fixed to
+explicit `-H`; the re-run above is the evidence. Unit-1 probe precedent
+(`-H "Authorization: Bearer …"`) confirmed the correct pattern.
+
+**Verdict: PASS.** Resume point -> **unit 3** (Monaco workspace + section F
++ submission history + dashboard) per the umbrella slicing.
 
 
