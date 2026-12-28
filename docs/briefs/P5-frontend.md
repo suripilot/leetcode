@@ -316,7 +316,7 @@ Supervisor pushes.**
 | 1 | `docs/briefs/P5-u1-scaffold-auth.md` | **gate PASS** (2026-12-27) on `6e7ece1` |
 | 2 | `docs/briefs/P5-u2-catalog-learning.md` | **gate PASS** (2026-12-27) on `267aef7` |
 | 3a | `docs/briefs/P5-u3a-workspace.md` | **gate PASS** (2026-12-27) on `2136a40` — two context deaths survived via checkpoint-commit recovery; Supervisor re-runs: toolchain exit 0, vitest 134/134, OWN probe 18/18 (RUN WRONG_ANSWER → SUBMIT ACCEPTED through :5173), monaco own chunk 3,303.70 kB, LearnProblemPage 42.86 kB, sweeps 0; deviation 1 accepted; verdict in the brief § Gate verdict |
-| 3b | `docs/briefs/P5-u3b-dashboard-notes.md` | to be issued after 3a's gate (progress/notes + dashboard) |
+| 3b | `docs/briefs/P5-u3b-dashboard-notes.md` | **issued 2026-12-27** — dispatch pending (progress/notes panel + dashboard; API layer already complete from 3a; includes dependency hygiene + probe lessons) |
 | 4 | `docs/briefs/P5-u4-delivery-e2e.md` | not yet issued |
 
 ## Phase 5 acceptance verdict
