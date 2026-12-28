@@ -307,3 +307,52 @@ P2/P3 page files + one test URL base (untouched; outside this unit's diff).
 `lint-9.log`, `tsc-9.log`, `test-8.log` (134/134), `prettier-6.log`,
 `build-4.log`; live evidence `probe-2.log`. `test-2.log` (226 KB) was
 never read, per protocol.
+
+## Gate verdict — P5-u3a: PASS (2026-12-27, Supervisor)
+
+Independent re-runs on `2136a40` (tree clean; commit scope verified =
+`frontend/**` + CHECKLIST + this brief only, via `git diff --stat
+59f1fd2..2136a40`):
+
+- **Toolchain (Supervisor re-run, `Temp\opencode\p5-u3a-gate\`):**
+  `npm run lint` / `npx tsc --noEmit` / `npm run test` /
+  `npx prettier --check .` / `npm run build` — ALL exit 0; vitest
+  **134/134** (15 files, 5.49 s).
+- **AC6 chunk evidence (Supervisor's own build):** `MonacoEditor-*.js`
+  **3,303.70 kB** own async chunk (+ 132.99 kB CSS); `LearnProblemPage-*.js`
+  **42.86 kB** (36.60 baseline + 6.26 — inside the ~10 kB envelope);
+  `editor.worker-*.js` 231.35 kB local.
+- **Supervisor's OWN live probe** (`live-probe.ps1`, `probe-3.log`,
+  through `:5173`, fresh user): register 201 → MailHog 43-char token →
+  verify 204 → login 200 → RUN 202 QUEUED → COMPLETED **WRONG_ANSWER**
+  with 3 visible rows → SUBMIT 202 → COMPLETED **ACCEPTED** 3/3 passed →
+  python **400** → unknown submission id **404** → correlation echo exact
+  (`01bedd88-…` sent == echoed). **18/18 PASS.**
+- **Sweeps:** CDN (`jsdelivr|cdn.`) = **0** in `src/` AND `dist/`;
+  TODO/FIXME/XXX = **0** under `src/`; `any` = **0**; hosts = only
+  pre-existing MailHog dev-note strings (AppShell/LoginPage/RegisterPage/
+  VerifyEmailPage + 2 test files — outside the unit diff; consistent with
+  the u1/u2 gate rulings).
+- **Deviation 1 ACCEPTED** (direct `monaco-editor` import +
+  `monaco.editor.create` instead of the `@monaco-editor/react` loader):
+  Supervisor read `MonacoEditor.tsx` in full — no loader layer exists, so
+  the CDN constant cannot leak; `?worker` + `MonacoEnvironment` wiring
+  sound; lazy own-chunk isolation confirmed by the build. The now-unused
+  `@monaco-editor/react`/`@monaco-editor/loader` deps go to a 3b hygiene
+  pass.
+- **Probe-side notes (NOT implementation findings):** the Supervisor's
+  first probe runs failed on (a) a missing `displayName` in the register
+  body (`RegisterRequest` requires `@NotBlank` 1–120) and (b) a token
+  regex off-by-one (captured the `n` of an escaped `\n` preceding the
+  token); both fixed probe-side, re-run green. The implementer's own
+  evidence (`probe-2.log`) and the Supervisor's re-run agree on every
+  verdict.
+- **Observation (non-blocking, F19 candidate):** the identity service's
+  bean-validation 400 returns Spring default error attributes
+  (`timestamp/status/error/path`) rather than platform problem+json
+  (seen on the missing-`displayName` probe call; identity log WARN
+  `MethodArgumentNotValidException`). Impact minimal — the UI mirrors
+  validation client-side. Backend frozen in Phase 5; decide in Phase 8.
+
+**Verdict: PASS.** Next: issue the 3b brief (progress/notes panel +
+dashboard), dispatch its Implementer.
