@@ -109,6 +109,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **gate PASS (2026-12-27)** on `6e7ece1` — Supervisor independent re-runs: lint/tsc/test/build exit 0, vitest 39/39 (7 files), OWN fresh-user probe through :5173 all green (unauth 401 -> register 201 -> MailHog 43-char token -> verify 204 -> login 200 -> categories 200, count sum 150), correlation echo exact, refresh family rotation + 401-on-reuse proven, hygiene sweeps clean (TODO hit = UUID template false positive); verdict in the brief § Gate verdict | `docs/briefs/P5-u1-scaffold-auth.md` |
 | P5-u2 | 5 unit 2 — catalog (roadmap) + learning page + visualization renderer | **gate PASS (2026-12-27)** on `267aef7` — Supervisor independent re-runs: lint/tsc/build/prettier exit 0, vitest **108/108** (14 files, 69 new), OWN fresh-user probe through :5173 all green (categories 23/150, filtered 5/9/2, two-sum 8 content keys v1, steps 5 actions scan,lookup,record,scan,lookup, 3sum null, ghost slug 404, bad difficulty 400), correlation echo exact x2, lazy chunks, hygiene clean (0 Monaco imports/TODO/any/secrets/execution-calls); mode table verbatim; verdict in the brief § Gate verdict | `docs/briefs/P5-u2-catalog-learning.md` |
 | P5-u3 | 5 unit 3 — Monaco workspace (section F) + progress/notes + dashboard | **re-sliced 3a/3b (2026-12-27)** — first implementer session exhausted its 128k context mid-run (groundwork uncommitted: `api/execution.ts`, `api/progress.ts`, queries/types/modes deltas; no commit, scope clean). **3a = workspace + execution — IMPLEMENTED + REPLIED 2026-12-27** (continuation session: checkpoint `fade742` protected the recovered green state; then lint/tsc/prettier/build exit 0, vitest 134/134, live AC3 journey through :5173 — register 201 → MailHog 43-char token → verify 204 → login 200 → exec 202 → COMPLETED WRONG_ANSWER w/ 3 visible rows → submit 202 → ACCEPTED → python 400 → unknown id 404, correlation echo exact; AC4 zero CDN in src/ + dist/ — MonacoEditor rewritten to a direct `monaco-editor` import because the @monaco-editor/react loader bundles an unreachable jsdelivr default; AC5 hygiene clean; monaco own chunk 3,303.70 kB + editor.worker 231.35 kB + java lang chunk 3.08 kB local, LearnProblemPage 42.86 kB = baseline 36.60 + 6.26 kB; evidence in the brief § Reply; **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `2136a40`: lint/tsc/test/prettier/build exit 0, vitest 134/134, OWN probe **18/18** through :5173 (RUN COMPLETED WRONG_ANSWER 3 rows → SUBMIT COMPLETED ACCEPTED 3/3 → python 400 → unknown 404 → correlation echo exact), CDN/TODO/any sweeps 0, deviation 1 (direct monaco import, no loader layer) ACCEPTED, F19 candidate noted (identity validation-400 shape); verdict in the brief § Gate verdict), **3b = progress/notes + dashboard — IMPLEMENTED + REPLIED 2026-12-27** (ProgressNotesPanel on the learning page for ALL problems incl. content-null + DashboardPage replacement + unused `@monaco-editor/react`/`loader` deps dropped; lint/tsc/test/prettier/build exit 0, vitest 157/157 (23 new over 134), live AC3 probe ALL GREEN through :5173, DashboardPage chunk 7.17 kB lazy w/ 0 monaco, LearnProblemPage 41.69 kB = baseline −1.17 kB; evidence in the 3b brief § Reply; awaiting independent gate → **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `8e4f31a`: toolchain exit 0, vitest 157/157 (17 files), OWN probe **35/35** through :5173 first-run clean (summary zeros → status null → bookmark 200/204 → notes 201/200/4001→400/204/unknown→404 → SUBMIT ACCEPTED → SOLVED + solvedCount 1 → history SUBMIT/ACCEPTED → corr echo exact), sweeps 0 (TODO/CDN/any/lockfile-entries; UUID hits = test fixtures only, runtime resolves by slug), DashboardPage 7.17 kB lazy 0 monaco, LearnProblemPage 41.69 kB (−1.17 vs baseline), all 3 deviations accepted, npm-audit observation → Phase 8 lane; verdict in the brief § Gate verdict); original u3 brief remains the shared fact source; P4b precedent | `docs/briefs/P5-u3a-workspace.md` |
+| P5-u4 | 5 unit 4 — delivery (Dockerfile/nginx/compose web/helm web/CI) + E2E + a11y + RUNBOOK | **issued 2026-12-27** — dispatch pending; umbrella slice row 4 is the scope source; release.yml web image + npm audit triage = registered follow-ups (Phase 8 lane) | `docs/briefs/P5-u4-delivery-e2e.md` |
 
 ## Phase status
 
@@ -159,7 +160,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2+u3a+u3b gate PASS; unit 4 next)
+## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2+u3a+u3b gate PASS; P5-u4 issued, dispatch in flight)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -450,6 +451,29 @@ around the probe; port 5173 free. **Next action:** unit 4 brief
 (delivery: Dockerfile/nginx/compose `web`/helm web chart/CI job +
 Playwright E2E against compose + axe a11y + RUNBOOK frontend section +
 full-reactor regression), dispatch Implementer; then Phase 5 verdict.
+
+**UPDATE (u4 issued, 2026-12-27):** `docs/briefs/P5-u4-delivery-e2e.md`
+issued — audit-first binding facts (compose structure incl. profiles +
+`x-app-build` anchor, Dockerfile.service multi-stage pattern, helm chart
+layout + library-chart templates + values conventions, ci.yml/release.yml
+shapes, RUNBOOK heading anchors + insertion point before `## Stop /
+reset`, frontend scripts). Binding unit decisions: compose `web` under
+`full` profile on `3000:80` w/ wget healthcheck; Dockerfile.web +
+nginx.conf at `deploy/docker/` (repo-root context, selective COPY,
+.dockerignore hygiene); nginx sketch (SPA fallback + `/api/` proxy to
+`gateway:8080`, no trailing slash); helm web chart = vendor
+library-chart if templates are generic else standalone minimal (record
+decision); CI = additive `frontend` job (node 24, npm ci, lint/
+format:check/test/build; NO Playwright in CI); release.yml web image =
+OUT of scope, registered follow-up. Deliverables 1-7 + AC1-AC7 (E2E full
+Two Sum journey vs :3000 incl. MailHog token fetch from the test; axe
+zero serious/critical on 6 pages; helm template render; ci YAML-valid;
+RUNBOOK section; full-reactor UNIT regression - integration re-run is the
+Supervisor's at the phase gate per D9). Frugality protocol: never read
+docker-compose.yml/RUNBOOK/mvn logs whole; checkpoint-commit first;
+compose web up/down ONLY (the other 22 containers untouched).
+**Next action:** dispatch the u4 Implementer (fresh subagent, frugal
+prompt); independent gate; then Phase 5 verdict.
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
