@@ -104,7 +104,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
 | P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). Phase verdict to be recorded here after P4b's gate | `docs/briefs/P4-execution-progress.md` (shared registry) |
 | P4a | 4a - Execution core (API/worker/sandbox/judging content) | **gate PASS-WITH-FINDINGS (2026-12-20)** - gate final verdict on `15d8442`: unit **155** green (`unit-final.log`), full-reactor integration **79** green (`integration-final.log`), F12 replay V1–V2 clean, helm 9/9, hygiene/scope clean; F14/F16 fixed rev 3/4 (worker Running), F17/F18 fixed rev 5 (LEARNING_URI + gateway beforeCommit; gateway errors 0); fail-fast demo bad image → exit 1 explicit preflight cause, restored Running; live probes five verdicts ACCEPTED/WA/CE/TLE/RE (curlExit 0), hidden-leak 0 + fixed message, RUN mode 3 visible/0 leak, 401/404/400/400/422, pagination envelope, gateway internal 401/404 + direct 401/200; outbox 8 PUBLISHED + 8 Kafka `submission.completed` events incl. gate correlationIds + `traceparent`; F4a closed; non-blocking follow-ups F15, F9 note, preflight message polish | `docs/briefs/P4a-execution-core.md` |
-| P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **replied** 2026-12-27 — unit 1 landed (consumer + dedupe + streaks + V3 + read API summary/per-problem): unit 160/160, module IT 13/13, F12 V1–V3 clean, helm 10/10, hygiene clean, live fresh-user delta clean (0→1 solved/streak); AC7 CRUD REST deferred to unit 2; evidence in the brief's Reply | `docs/briefs/P4b-progress.md` |
+| P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **unit 1 gate-PASS (2026-12-27)** — re-sliced into 3 units (user-directed); unit 1 landed `abe4d96` (consumer + dedupe + streaks + V3 + read API summary/per-problem): Supervisor re-ran unit **160/160**, module IT **13/13** (+common-events 2/2), F12 V1–V3 clean, helm 10/10, hygiene clean, independent fresh-user live probe (0→1 solved/streak; DB dedup 1→2; Kafka lag 0; traceparent header); AC7 CRUD REST = unit 2, slice-gate polish = unit 3; evidence + verdict in the brief | `docs/briefs/P4b-progress.md` |
 
 ## Phase status
 
@@ -152,7 +152,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-20 - P4a gate PASS-WITH-FINDINGS; P4b next)
+## Current resume point (2026-12-27 - P4b unit 1 gate PASS; unit 2 next)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -167,6 +167,21 @@ negatives/pagination + gateway/internal containment + outbox 8 PUBLISHED /
 launch the P4b Implementer session on `docs/briefs/P4b-progress.md`
 (facts: 155 unit total, execution/gateway patterns; stack is up, 21
 containers, worker Running, `ldb_execution` present, Vault seeded).
+
+**UPDATE (post-P4b unit 1 gate, 2026-12-27):** P4b re-sliced by user
+direction into **3 units** (step-by-step) after two full-slice Implementer
+dispatches were cancelled; the inherited uncommitted WIP was audited and
+kept. **Unit 1 gate PASS** on `abe4d96` (verdict in the brief's "Unit 1
+gate verdict" section): submission consumer + dedupe + streaks + V3 + read
+API (`summary`/per-problem). Supervisor re-ran everything independently:
+unit **160/160**, module IT **13/13** (+ common-events 2/2; needs `-am`),
+F12 V1–V3 clean, hygiene/scope clean, own fresh-user live probe (delta
+0→1 solved/streak, DB dedup 1→2, Kafka lag 0, live `traceparent` header).
+**Next action:** unit 2 Implementer — AC7 bookmark/note CRUD REST
+(entities/repos/DTOs/`NoteRequest` validation already committed),
+route-collision extension (`notes` literal), live dedupe + Tempo probes,
+full-reactor integration re-run; then unit 3 slice-gate polish (helm 10/10,
+full probe matrix, Phase 4 verdict in the umbrella brief).
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor

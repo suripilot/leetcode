@@ -272,3 +272,50 @@ verdict written, nothing pushed. One local commit on `master`.
 - `api/BookmarkResponse.java`, `api/NoteRequest.java`,
   `api/NoteResponse.java` are committed but not yet referenced by any
   controller (WIP for unit 2).
+
+### Unit 1 gate verdict — Supervisor (2026-12-27) — PASS
+
+Scope gated: **unit 1 only** (consumer/dedupe/streaks/V3/read API). P4b was
+re-sliced by user direction into 3 units after two full-slice Implementer
+dispatches were cancelled; the inherited WIP was audited and kept.
+
+- Commit `abe4d96` (35 files, +2169/−7), tree clean; scope confined to
+  `services/progress/**`, `config-repo/progress.yaml`, `docs/**`.
+- Supervisor **re-ran independently** (Reply not trusted; logs under
+  `C:\Users\Home\AppData\Local\Temp\opencode\p4b-u1-gate\`):
+  - Full-reactor unit: **160/160**, BUILD SUCCESS (`unit.log`).
+  - Module integration `-pl services/progress -am` +
+    `"-DexcludedGroups=" "-Dgroups=integration"`: common-events 2/2 +
+    progress **13/13** (API 8, migration 1, consumer 3, trace 1), BUILD
+    SUCCESS (`integration2.log`). Note: bare `-pl` **without `-am`** fails
+    dependency resolution (sibling SNAPSHOTs are not installed locally).
+  - F12 replay V1–V3, throwaway `postgres:17-alpine` (:55432), schema
+    pre-created, `ON_ERROR_STOP=1`: 3× exit 0; `\dt progress.*` = 7 tables;
+    sanity counts 0; container removed.
+  - Hygiene: TODO/FIXME/XXX = 0; `REFERENCES` in migrations = 0 (remote
+    ids only); no hardcoded secrets; Kafka Testcontainers `apache/kafka:4.3.1`
+    only; controller constructor-injected, `PROBLEM_VIEW`-gated,
+    owner-scoped.
+- **Live re-probe** (Supervisor's own fresh user
+  `p4b-gate-20261227202339@leetcode150.dev`; `gate-probe.ps1` +
+  transcript): summary before `{0,0,0,0,null}` → submit correct Two Sum →
+  COMPLETED/ACCEPTED → after `{solvedCount:1, attemptedCount:1,
+  currentStreak:1, longestStreak:1, lastActiveDate:"2026-12-28"}` (UTC day;
+  server clock 20:23 `-0600`); per-problem SOLVED attempts=1 accepted=1
+  bookmarked=false; 401 ×2.
+- DB/Kafka evidence: `consumer_dedup` rows 1→2; state row
+  `SOLVED|1|1|solved_at set`; streak `1|1|2026-12-28`; group
+  `progress-submission-consumer` **lag 0** (offset 10/10); topic tail
+  (offset 9) = the gate event carrying live `traceparent` +
+  `correlationId` headers.
+- Reply decisions **accepted**: #1 never-attempted → 200 + `status` null
+  (D7 default, no catalog cross-read); #2 literal `summary` wins the route
+  collision (IT-asserted); #4 backlog claim verified — 7-day retention had
+  deleted offsets 0–7 (log-start 8), so the fresh group consumed only new
+  events. Running progress image built 02:17:24Z, minutes before the
+  commit; endpoint behavior confirms unit-1 code is what is live.
+- Findings: **none blocking**. Next: unit 2 (AC7 bookmark/note CRUD REST +
+  validation + route-collision extension + live dedupe/Tempo probes +
+  full-reactor integration re-run), then unit 3 slice-gate polish
+  (helm 10/10 re-check, full probe matrix, Phase 4 verdict in the umbrella
+  brief). Supervisor pushed `abe4d96` + this verdict commit.
