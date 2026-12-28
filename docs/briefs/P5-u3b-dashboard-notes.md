@@ -2,7 +2,7 @@
 
 - Phase: 5 slice unit 3b (second half of the re-sliced unit 3) — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: replied 2026-12-27 (awaiting independent gate)
+- Status: **GATE PASS 2026-12-27** (verdict below)
 - Read together with: `docs/briefs/P5-u3a-workspace.md` (gate PASS — its
   Reply + Gate verdict carry implementation notes) and
   `docs/briefs/P5-u3-workspace-dashboard.md` (shared fact source, S2–S4
@@ -332,3 +332,55 @@ box ticked, no gate verdict written.
 **Proposed follow-ups.** None blocking. F19 candidate (identity
 bean-validation 400 shape) carries unchanged from the 3a gate → Phase 8
 decision. Unit 4 (delivery + E2E + a11y) is next per the umbrella.
+
+## Gate verdict — P5-u3b: PASS (2026-12-27, Supervisor)
+
+Independent re-runs on `8e4f31a` (tree clean; commit scope verified =
+`frontend/**` + CHECKLIST + this brief only, via `git diff --stat
+ff58d92..8e4f31a` — 11 files, +1646/−83):
+
+- **Toolchain (Supervisor re-run, `Temp\opencode\p5-u3b-gate\`):**
+  `npm run lint` / `npx tsc --noEmit` / `npm run test` /
+  `npx prettier --check .` / `npm run build` — ALL exit 0; vitest
+  **157/157** (17 files, 5.95 s).
+- **AC5 chunk evidence (Supervisor's own build):** `DashboardPage-*.js`
+  **7.17 kB** (gzip 2.29) lazy, **0** monaco refs inside; `time-*.js`
+  6.52 kB own chunk; `LearnProblemPage-*.js` **41.69 kB** (gzip 12.55)
+  vs 42.86 kB baseline → **−1.17 kB** (net-negative via the time-chunk
+  split; well inside the ~10 kB envelope); Monaco unchanged (3,303.70 kB
+  own chunk + 132.99 kB CSS + 231.35 kB worker).
+- **Supervisor's OWN live probe** (`live-probe.ps1`, `probe-1.log`,
+  through `:5173`, fresh user, ONE script): register 201 → MailHog
+  43-char token → verify 204 → login 200 → catalog 200 → Two Sum
+  resolved by slug → summary zeros → per-problem `status: null` +
+  `bookmarked: false` → bookmark POST 200 (`bookmarked: true`) + visible
+  → DELETE 204 + visible false → note POST 201 (`noteId`) → PUT 200 →
+  4001-char body **400** → list 200 (edited body, oldest-first) →
+  DELETE 204 → unknown noteId PUT **404** → SUBMIT 202 → COMPLETED
+  **ACCEPTED** → per-problem `SOLVED` attempts=1 accepted=1 solvedAt
+  set → summary `solvedCount: 1` → history 200 entry `mode: SUBMIT`
+  `verdict: ACCEPTED` → correlation echo exact (sent == echoed on the
+  bookmark POST). **35/35 PASS, first run clean** — the probe lessons
+  baked into this brief eliminated every 3a-gate re-run cause.
+- **Sweeps (Supervisor):** TODO/FIXME/XXX (case-sensitive) = **0** under
+  `src/`; CDN (`jsdelivr|cdn.`) = **0** in `src/` AND `dist/assets/`;
+  `any` = **0**; `@monaco-editor/react|loader` lockfile entries = **0**
+  (dep hygiene verified); hardcoded Two Sum UUID hits are **test
+  fixtures only** (`.test.ts(x)` + `twoSumContent.json`/`twoSumSteps.json`
+  test data) — runtime code resolves by slug (`DashboardPage.tsx`
+  catalog lookup), per the brief rule.
+- **Deviations reviewed — all ACCEPTED:** (1) checkpoint commit skipped
+  because the tree was already clean at session start (no impact — final
+  commit is self-contained); (2) probe-side PS 5.1 `ConvertFrom-Json`
+  array-wrapping bug fixed probe-side (run 1 → run 2 green; matches the
+  Supervisor's own gate experience on the same platform); (3)
+  `LearnProblemPage.test.tsx` fetch-mock extension is mock-only — no
+  test logic changed.
+- **Observation (non-blocking, follow-up):** `npm install` reported 5
+  pre-existing vulnerabilities — untouched by this unit; triage with
+  `npm audit` in a Phase 8 dependency-hygiene pass (same lane as F19).
+
+**Verdict: PASS.** Phase 5 now has u1+u2+u3a+u3b gated; **unit 4**
+(delivery: Dockerfile/nginx/compose `web`/helm web chart/CI job +
+Playwright E2E against compose + axe a11y + RUNBOOK frontend section +
+full-reactor regression) is next, then the Phase 5 verdict.
