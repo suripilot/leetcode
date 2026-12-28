@@ -105,7 +105,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). **Phase verdict recorded: PASS-WITH-FINDINGS (2026-12-27)** - umbrella brief § Phase 4 acceptance verdict; F15 carried (non-blocking) | `docs/briefs/P4-execution-progress.md` (shared registry) |
 | P4a | 4a - Execution core (API/worker/sandbox/judging content) | **gate PASS-WITH-FINDINGS (2026-12-20)** - gate final verdict on `15d8442`: unit **155** green (`unit-final.log`), full-reactor integration **79** green (`integration-final.log`), F12 replay V1–V2 clean, helm 9/9, hygiene/scope clean; F14/F16 fixed rev 3/4 (worker Running), F17/F18 fixed rev 5 (LEARNING_URI + gateway beforeCommit; gateway errors 0); fail-fast demo bad image → exit 1 explicit preflight cause, restored Running; live probes five verdicts ACCEPTED/WA/CE/TLE/RE (curlExit 0), hidden-leak 0 + fixed message, RUN mode 3 visible/0 leak, 401/404/400/400/422, pagination envelope, gateway internal 401/404 + direct 401/200; outbox 8 PUBLISHED + 8 Kafka `submission.completed` events incl. gate correlationIds + `traceparent`; F4a closed; non-blocking follow-ups F15, F9 note, preflight message polish | `docs/briefs/P4a-execution-core.md` |
 | P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **gate-PASS; units 1–3 complete (2026-12-27); Phase 4 closed** — re-sliced into 3 units (user-directed); unit 1 landed `abe4d96` (consumer + dedupe + streaks + V3 + read API summary/per-problem): Supervisor re-ran unit **160/160**, module IT **13/13** (+common-events 2/2), F12 V1–V3 clean, helm 10/10, hygiene clean, independent fresh-user live probe (0→1 solved/streak; DB dedup 1→2; Kafka lag 0; traceparent header). Unit 2 landed `e9d4e93` (bookmark/note CRUD + validation + route-collision): Supervisor re-ran unit **164/164**, module IT **24/24** (+common-events 2/2), full-reactor IT **102/102**, F12 n/a (no migration delta), hygiene clean, independent live probe (CRUD/idempotency/400/404/401 + boundary 4000/4001 live, dedupe replay `Skipped duplicate` with state unchanged, Tempo trace with 2 consume spans, lag 0). Unit 3 slice-gate polish (Supervisor-run, verification-only): helm 10/10, F12 5/5-file replay clean, hygiene 0/0, full live probe matrix green (five verdicts w/ submissionIds, hidden-leak 0, RUN 202+poll, 401/400x3/404/422, gateway-internal 401, AC5/AC7/AC4 parity 21/21) - verdicts in the slice briefs + umbrella § Phase 4 acceptance verdict | `docs/briefs/P4b-progress.md` |
-| P5 | 5 — Frontend | **issued 2026-12-27** — sliced into 4 units (user direction: smallest unit first): u1 scaffold+auth, u2 catalog+learning+viz, u3 workspace+dashboard, u4 delivery+E2E+a11y; umbrella carries the audit + decisions D1–D9 | `docs/briefs/P5-frontend.md` (shared registry) |
+| P5 | 5 — Frontend | **Phase verdict recorded: PASS (2026-12-27)** — sliced into 4 units (user direction: smallest unit first): u1 scaffold+auth, u2 catalog+learning+viz, u3 workspace+dashboard (re-sliced 3a/3b), u4 delivery+E2E+a11y; ALL units gate-PASS; verdict + F19–F21 in umbrella § Phase 5 acceptance verdict; full-reactor re-run unit 164 + integration 102 green; zero backend files across Phase 5 | `docs/briefs/P5-frontend.md` (shared registry) |
 | P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **gate PASS (2026-12-27)** on `6e7ece1` — Supervisor independent re-runs: lint/tsc/test/build exit 0, vitest 39/39 (7 files), OWN fresh-user probe through :5173 all green (unauth 401 -> register 201 -> MailHog 43-char token -> verify 204 -> login 200 -> categories 200, count sum 150), correlation echo exact, refresh family rotation + 401-on-reuse proven, hygiene sweeps clean (TODO hit = UUID template false positive); verdict in the brief § Gate verdict | `docs/briefs/P5-u1-scaffold-auth.md` |
 | P5-u2 | 5 unit 2 — catalog (roadmap) + learning page + visualization renderer | **gate PASS (2026-12-27)** on `267aef7` — Supervisor independent re-runs: lint/tsc/build/prettier exit 0, vitest **108/108** (14 files, 69 new), OWN fresh-user probe through :5173 all green (categories 23/150, filtered 5/9/2, two-sum 8 content keys v1, steps 5 actions scan,lookup,record,scan,lookup, 3sum null, ghost slug 404, bad difficulty 400), correlation echo exact x2, lazy chunks, hygiene clean (0 Monaco imports/TODO/any/secrets/execution-calls); mode table verbatim; verdict in the brief § Gate verdict | `docs/briefs/P5-u2-catalog-learning.md` |
 | P5-u3 | 5 unit 3 — Monaco workspace (section F) + progress/notes + dashboard | **re-sliced 3a/3b (2026-12-27)** — first implementer session exhausted its 128k context mid-run (groundwork uncommitted: `api/execution.ts`, `api/progress.ts`, queries/types/modes deltas; no commit, scope clean). **3a = workspace + execution — IMPLEMENTED + REPLIED 2026-12-27** (continuation session: checkpoint `fade742` protected the recovered green state; then lint/tsc/prettier/build exit 0, vitest 134/134, live AC3 journey through :5173 — register 201 → MailHog 43-char token → verify 204 → login 200 → exec 202 → COMPLETED WRONG_ANSWER w/ 3 visible rows → submit 202 → ACCEPTED → python 400 → unknown id 404, correlation echo exact; AC4 zero CDN in src/ + dist/ — MonacoEditor rewritten to a direct `monaco-editor` import because the @monaco-editor/react loader bundles an unreachable jsdelivr default; AC5 hygiene clean; monaco own chunk 3,303.70 kB + editor.worker 231.35 kB + java lang chunk 3.08 kB local, LearnProblemPage 42.86 kB = baseline 36.60 + 6.26 kB; evidence in the brief § Reply; **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `2136a40`: lint/tsc/test/prettier/build exit 0, vitest 134/134, OWN probe **18/18** through :5173 (RUN COMPLETED WRONG_ANSWER 3 rows → SUBMIT COMPLETED ACCEPTED 3/3 → python 400 → unknown 404 → correlation echo exact), CDN/TODO/any sweeps 0, deviation 1 (direct monaco import, no loader layer) ACCEPTED, F19 candidate noted (identity validation-400 shape); verdict in the brief § Gate verdict), **3b = progress/notes + dashboard — IMPLEMENTED + REPLIED 2026-12-27** (ProgressNotesPanel on the learning page for ALL problems incl. content-null + DashboardPage replacement + unused `@monaco-editor/react`/`loader` deps dropped; lint/tsc/test/prettier/build exit 0, vitest 157/157 (23 new over 134), live AC3 probe ALL GREEN through :5173, DashboardPage chunk 7.17 kB lazy w/ 0 monaco, LearnProblemPage 41.69 kB = baseline −1.17 kB; evidence in the 3b brief § Reply; awaiting independent gate → **GATE PASS (2026-12-27)** — Supervisor independent re-runs on `8e4f31a`: toolchain exit 0, vitest 157/157 (17 files), OWN probe **35/35** through :5173 first-run clean (summary zeros → status null → bookmark 200/204 → notes 201/200/4001→400/204/unknown→404 → SUBMIT ACCEPTED → SOLVED + solvedCount 1 → history SUBMIT/ACCEPTED → corr echo exact), sweeps 0 (TODO/CDN/any/lockfile-entries; UUID hits = test fixtures only, runtime resolves by slug), DashboardPage 7.17 kB lazy 0 monaco, LearnProblemPage 41.69 kB (−1.17 vs baseline), all 3 deviations accepted, npm-audit observation → Phase 8 lane; verdict in the brief § Gate verdict); original u3 brief remains the shared fact source; P4b precedent | `docs/briefs/P5-u3a-workspace.md` |
@@ -147,9 +147,13 @@ Phase order, gates, and sequencing dependencies:
       **Gate 2026-12-27: PASS-WITH-FINDINGS** (delivered as P4a + P4b
       units 1–3; verdict + F15 carry in
       `docs/briefs/P4-execution-progress.md` § Phase 4 acceptance verdict)
-- [ ] Phase 5 — Frontend: Vite + React + TS + MUI + Tailwind + Monaco +
+- [x] Phase 5 — Frontend: Vite + React + TS + MUI + Tailwind + Monaco +
       TanStack Query; landing/auth/roadmap/learning/workspace/dashboard;
       Playwright E2E of the full Two Sum journey
+      **Gate 2026-12-27: PASS** (units u1–u4 all gate-PASS; verdict in
+      `docs/briefs/P5-frontend.md` § Phase 5 acceptance verdict; F19–F21
+      registered, Phase 8 lane; full-reactor re-run unit 164 +
+      integration 102 green; zero backend files across Phase 5)
 - [ ] Phase 6 — Notification + Analytics: Kafka consumers end-to-end
       (`notification-events`, `analytics-events`); email via Mailhog;
       in-app notifications; analytics ingestion + rollups
@@ -160,7 +164,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1+u2+u3a+u3b+u4 gate PASS; Phase 5 verdict next)
+## Current resume point (2026-12-27 - Phase 5 CLOSED (PASS); Phase 6 brief next)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -557,6 +561,27 @@ workspace scan excludes `.monaco-editor` (third-party editor
 internals). **Next action:** independent u4 gate; then Phase 5
 verdict.
 
+**UPDATE (Phase 5 verdict, 2026-12-27):** **Phase 5 CLOSED — PASS**
+(Supervisor; umbrella § Phase 5 acceptance verdict; evidence
+`Temp\opencode\p5-u4-gate\` + `Temp\opencode\p5-phase5-gate\`). All five
+gate criteria independently verified: (1) OWN E2E re-run **2/2 passed
+22.1s** vs compose :3000 (full Two Sum journey + a11y spec); (2) axe
+**0 serious/critical x6 pages** (4 moderate logged, non-blocking); (3)
+delivery - helm template **11/11** sweep (9 app charts + library-chart +
+web), compose web healthy + SPA fallback/proxy probes green, gateway
+routing unchanged, ci.yml frontend job YAML-valid + additive, compose
+config validates; (4) no regression - full-reactor re-run: unit
+**164/164** BUILD SUCCESS exit 0 + integration **102/102** BUILD SUCCESS
+exit 0 (belt-and-braces over the zero-backend-files scope proof, per
+D9); (5) hygiene - 0 TODO/FIXME/XXX, no plaintext creds, CHECKLIST +
+RUNBOOK current, all 7 u4 deviations accepted, no ADR consumed (ADR-011
+free). Findings registered (Phase 8 lane): **F19** identity
+validation-400 shape, **F20** npm audit triage + release.yml web image,
+**F21** WEB_PORT/GRAFANA_PORT default collision. Phase box ticked; P5
+tracker row + resume point updated. **Next action:** Phase 6
+(Notification + Analytics) audit-first brief per `docs/WORKFLOW.md`
+order.
+
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
 audit complete; **ADR-010 accepted at issuance** (execution gets
@@ -732,3 +757,15 @@ From the Phase 2.5 gate (details + evidence in
   verdicts live. **Closed.**
 - **F18** - duplicate of F8 (gateway `CorrelationIdFilter` post-commit header);
   fixed at P4a rev 5; closed with F8.
+- **F19** - (P5, non-blocking, **open**) identity bean-validation 400s
+  return Spring default error attributes instead of the platform
+  problem+json shape (noted at the 3a gate; backend frozen during P5).
+  Standardize error responses in Phase 8 (hardening).
+- **F20** - (P5, non-blocking, **open**) frontend delivery hygiene:
+  `npm audit` triage (5 pre-existing dev-dependency vulns, noted at the
+  3b gate) + `release.yml` web-image publishing (registered at u4
+  issuance). Phase 8 dependency-hygiene / release lane.
+- **F21** - (P5, non-blocking, **open**) default `WEB_PORT=3000`
+  collides with `GRAFANA_PORT=3000` when both compose profiles are up;
+  both parameterized and the RUNBOOK documents the override (exercised
+  at the u4 gate). Consider non-colliding defaults in Phase 8.

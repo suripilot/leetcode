@@ -321,7 +321,58 @@ Supervisor pushes.**
 
 ## Phase 5 acceptance verdict
 
-(Reserved — written by the Supervisor after unit 4's gate.)
+**PASS (2026-12-27, Supervisor).** All five gate criteria independently
+verified; evidence in `Temp\opencode\p5-u4-gate\` + `Temp\opencode\
+p5-phase5-gate\`:
+
+1. **E2E green against compose** — Supervisor's OWN Playwright re-run at
+   the u4 gate: **2/2 passed (22.1 s)** against the compose-served
+   frontend (`:3000`): full Two Sum journey (register → MailHog token →
+   verify → login → roadmap → learning → viz step controls → RUN wrong →
+   SUBMIT ACCEPTED → dashboard solved delta) + the a11y spec. Minikube
+   stayed down (standing rule).
+2. **A11y** — axe **zero serious/critical on all six pages**
+   (landing/login/roadmap/learning/workspace/dashboard) in the
+   Supervisor's re-run; 4 moderate logged (landing/learning/workspace/
+   dashboard), non-blocking, Phase 8 lane.
+3. **Delivery** — `helm template` **11/11** (9 app charts + library-chart
+   + web; Supervisor sweep, all exit 0); compose `web` healthy (u4 gate:
+   healthy ~3 s, root/deep-link 200, `/api` proxy → gateway 401, asset
+   cache immutable; Grafana stopped/restored per the documented
+   WEB_PORT/GRAFANA_PORT collision note, 22 containers restored); gateway
+   routing unchanged (`:8080` probes); ci.yml `frontend` job present +
+   js-yaml-valid + purely additive; `docker compose config` validates.
+4. **No regression** — full-reactor re-run (Supervisor, this verdict):
+   `mvn.cmd -B -ntp test` → **BUILD SUCCESS, unit 164/164,
+   0 failures/errors/skipped** (exit 0); `mvn.cmd -B -ntp test
+   "-DexcludedGroups=" "-Dgroups=integration"` → **BUILD SUCCESS,
+   integration 102/102, 0/0/0** (exit 0). Belt-and-braces on top of the
+   unit-gate scope proof: **zero backend files changed across all of
+   Phase 5** (`7050c09..b070560` — frontend/docs + u4 delivery plumbing
+   only); per D9 the re-run is the Supervisor's at the phase gate.
+5. **Hygiene** — 0 TODO/FIXME/XXX in `frontend/src` + `e2e`; no plaintext
+   credentials on the delivery files; CHECKLIST + RUNBOOK current
+   (RUNBOOK `## Phase 5 — Frontend` section: dev mode, compose web,
+   E2E recipe, troubleshooting incl. the Origin-strip do-not-remove
+   warning); all 7 u4 deviations recorded in the u4 brief § Reply and
+   ACCEPTED at the gate; no ADR-level deviations (ADR-011 not consumed).
+
+**Findings registered at this verdict (all Phase 8 lane):**
+
+- **F19** — identity bean-validation 400s return Spring default error
+  attributes instead of the platform problem+json shape (noted at the 3a
+  gate; backend frozen during P5).
+- **F20** — frontend delivery hygiene: `npm audit` triage (5
+  pre-existing dev-dependency vulns, noted at the 3b gate) +
+  `release.yml` web-image publishing (registered at u4 issuance).
+- **F21** — default `WEB_PORT=3000` collides with `GRAFANA_PORT=3000`
+  when both compose profiles are up; both parameterized + RUNBOOK
+  override documented; consider non-colliding defaults.
+
+F15 (docker-java pin) remains open → Phase 8.
+
+**Phase 5 CLOSED. Next: Phase 6 — Notification + Analytics (audit-first
+brief per `docs/WORKFLOW.md` order).**
 
 ## Reply
 
