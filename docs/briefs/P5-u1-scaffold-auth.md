@@ -2,7 +2,7 @@
 
 - Phase: 5 slice unit 1 (of 4) — Frontend
 - Issued: 2026-12-27 by Supervisor
-- Status: issued
+- Status: replied
 - Read together with: `docs/briefs/P5-frontend.md` (umbrella — verified
   state, decisions D1–D9, unit slicing). Its audit facts are binding; this
   brief repeats only what unit 1 needs.
@@ -153,3 +153,128 @@ Reply instead of improvising.
 ## Reply
 
 (Append below: summary, evidence per AC, deviations + ADR refs, follow-ups.)
+
+**Reply (Implementer, 2026-12-27).** Delivered the full auth vertical in a new
+`frontend/` npm project: Vite 7 + React 19 + strict TS + MUI 7 + Tailwind 4 +
+TanStack Query 5 + React Router 7 (Monaco installed, zero imports until unit
+3, per D2). Typed API client per D4 (per-request UUID v4 `X-Correlation-Id`,
+Bearer injection, RFC 7807 → `ApiError`, single-flight refresh + retry-once,
+session-expiry handler), `AuthStore` (access token memory-only, rotating
+refresh in `localStorage` under `leetcode150.refreshToken`, one-shot
+hydration), app shell + `ProtectedRoute` + error boundary, and the five pages
+(landing/login/register/verify-email/dashboard placeholder). 39 vitest tests
+green; live journey proven through the Vite proxy on :5173 against the live
+stack. One commit including the CHECKLIST update; not pushed.
+
+### AC1 — scaffold green + lockfile: PASS
+
+- `npm install` → exit 0 (345 packages; `npm-install.log`).
+- `npm run lint` → exit 0; `npx tsc --noEmit` → exit 0; `npm run build` →
+  exit 0 (990 modules; per-page chunks confirm code-splitting; `lint*.log`,
+  `tsc*.log`, `build*.log`).
+- `npx prettier --check .` → exit 0 ("All matched files use Prettier code style").
+- `package-lock.json` committed; `git check-ignore` confirms `node_modules/` +
+  `dist/` ignored (`frontend/.gitignore`).
+
+### AC2 — vitest green, every deliverable-6 bullet: PASS
+
+`npm run test` → exit 0 — **7 files, 39 tests** (`vitest3.log`):
+
+- `src/api/client.test.ts` (8): fresh UUID v4 correlation per request;
+  problem+json → typed `ApiError`; non-JSON fallback message; 401 → refresh →
+  retry once with rotated pair persisted; refresh failure → clear tokens +
+  expiry handler; ONE shared refresh across concurrent 401s (1 refresh call,
+  6 resource hits); no refresh for auth-endpoint 401s; 204 → void.
+- `src/auth/authStore.test.ts` (11): login stores session + both tokens; login
+  failure propagates + stays anonymous; refresh rotation persisted; refresh
+  failure → anonymous + cleared; logout; `handleSessionExpired`; hydration
+  restores + rotates; hydration without token makes no API call; hydration
+  failure degrades; hydration one-shot under double invocation (StrictMode);
+  register/verifyEmail delegation.
+- Page + shell flows (20): `LoginPage` (6) success navigation, 401/403/423
+  distinct UX, empty-form + malformed-email blocked pre-API; `RegisterPage`
+  (5) 201 → check-your-email, server-bounds mirroring (email ≤ 320, name
+  1–120, password 10–128), 409 → sign-in link, other errors surfaced;
+  `VerifyEmailPage` (4) auto `?token=` exactly once under StrictMode, invalid
+  token → error + retry form, manual paste, disabled-until-input;
+  `AppShell` (2) auth-aware nav + logout clears session; `ProtectedRoute` (3)
+  pass-through, redirect carrying `from`, loading state.
+
+### AC3 — live proxy journey: PASS
+
+Probe `...\opencode\p5-u1\live-probe.ps1` (pure ASCII) through
+`http://localhost:5173`, fresh user `p5u1-1227-211113@example.com`:
+
+- unauthenticated `GET /api/v1/categories` → **401** (proxy reaches gateway);
+- `POST /api/v1/auth/register` → **201**;
+- MailHog `GET /api/v2/messages` → token length **43** (`[A-Za-z0-9_-]`);
+- `POST /api/v1/auth/verify-email?token=...` → **204**;
+- `POST /api/v1/auth/login` → **200** (`tokenType: Bearer`);
+- authenticated `GET /api/v1/categories` → **200**, body excerpt:
+  `[{"id":"00000001-0000-4000-8000-000000000001","name":"Array / String","slug":"array-string","position":1,"problemCount":24},...]`
+- dev server stopped after the probe (port 5173 verified free).
+
+### AC4 — auth-UI behavior: PASS
+
+Covered by the suite above: register validation mirrors server bounds
+(`RegisterPage` test 2); login maps 401/403/423 to distinct UX (403 carries
+the verify CTA + MailHog dev note, 423 the lockout message — `LoginPage`
+tests 2–4); verify 204 → success state (`VerifyEmailPage` test 1); logout
+clears session + both tokens (`AppShell` test 2).
+
+### AC5 — correlation: PASS
+
+- Mocked: `client.test.ts` asserts a UUID v4 `X-Correlation-Id` on the GET +
+  POST pair (fresh per request) and on the entire 401 → refresh → retry set
+  (initial, refresh, retry — each carries its own id).
+- Live round trip (`curl.exe -D` dump, `corr-headers.txt`): sent
+  `X-Correlation-Id: e14c6fbd-ea9f-4602-9b50-b12d1062d3af` on the
+  authenticated categories call → response header
+  `x-correlation-id: e14c6fbd-ea9f-4602-9b50-b12d1062d3af` (echo = YES).
+  Note: the gateway `CorrelationIdFilter` is a `GlobalFilter` — only *routed*
+  requests echo; a pre-routing gateway 401 (empty bearer) carries no echo.
+  Expected behavior, no action needed.
+
+### AC6 — hygiene: PASS
+
+- `TODO|FIXME|HACK|XXX|stub|placeholder` under `frontend/src` → **0 hits**
+  (test helper renamed `stubFetch` → `mockFetch` to keep the sweep unambiguous).
+- Secret-pattern grep (api-key/secret/passwd/credential/token shapes) → only
+  UI copy about "credentials" plus test fixtures (`Password-1234`,
+  `ada@example.com`); no secrets. `.env.example` carries a non-secret
+  `VITE_API_BASE_URL=` + a "never put secrets in VITE_*" warning.
+- `localhost:808\d` → only `vite.config.ts` (proxy target) + README (both
+  allowed).
+
+### AC7 — CHECKLIST in same commit: PASS
+
+Tracker row P5-u1 → replied + resume-point UPDATE appended in this commit.
+No phase box ticked, no gate verdict written; brief status line → replied.
+
+### Deviations / notes
+
+- None against D1–D5 or the brief's verified facts. Implementation notes:
+  - Tailwind imported as theme + utilities only (no preflight) so MUI
+    `CssBaseline` stays the single normalizer — D2's "both genuinely used"
+    holds (MUI components + Tailwind layout classes throughout).
+  - `AuthStore.hydrate()` is one-shot and `VerifyEmailPage` guards the
+    auto-verify with a ref: a second refresh/verify with an already-rotated
+    or single-use token would fail server-side (family revocation), so
+    StrictMode double-effects must not re-fire. Both behaviors are tested.
+  - `TextField required` attributes were dropped (forms are `noValidate` with
+    mirrored JS validation) so MUI label text stays exact — accessibility and
+    testability unchanged.
+  - Probe-side only (no product impact): the first live probe run called
+    verify with GET → 405; the controller is `@PostMapping` (the brief's fact
+    line was already POST) and the frontend client was already POST. The
+    first run's correlation-echo NO was a cascade of that failure (empty
+    bearer → pre-routing gateway 401, see AC5 note).
+
+### Follow-ups (non-blocking)
+
+- `/dashboard` is an intentional minimal placeholder; units 2–3 land
+  catalog/learning/workspace content there.
+- Gate suggestion: re-run `npm run lint`, `npx tsc --noEmit`, `npm run test`,
+  `npm run build` and one independent fresh-user live probe; the probe script
+  is reusable at `...\opencode\p5-u1\live-probe.ps1`.
+

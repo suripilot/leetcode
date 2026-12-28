@@ -106,7 +106,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P4a | 4a - Execution core (API/worker/sandbox/judging content) | **gate PASS-WITH-FINDINGS (2026-12-20)** - gate final verdict on `15d8442`: unit **155** green (`unit-final.log`), full-reactor integration **79** green (`integration-final.log`), F12 replay V1–V2 clean, helm 9/9, hygiene/scope clean; F14/F16 fixed rev 3/4 (worker Running), F17/F18 fixed rev 5 (LEARNING_URI + gateway beforeCommit; gateway errors 0); fail-fast demo bad image → exit 1 explicit preflight cause, restored Running; live probes five verdicts ACCEPTED/WA/CE/TLE/RE (curlExit 0), hidden-leak 0 + fixed message, RUN mode 3 visible/0 leak, 401/404/400/400/422, pagination envelope, gateway internal 401/404 + direct 401/200; outbox 8 PUBLISHED + 8 Kafka `submission.completed` events incl. gate correlationIds + `traceparent`; F4a closed; non-blocking follow-ups F15, F9 note, preflight message polish | `docs/briefs/P4a-execution-core.md` |
 | P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **gate-PASS; units 1–3 complete (2026-12-27); Phase 4 closed** — re-sliced into 3 units (user-directed); unit 1 landed `abe4d96` (consumer + dedupe + streaks + V3 + read API summary/per-problem): Supervisor re-ran unit **160/160**, module IT **13/13** (+common-events 2/2), F12 V1–V3 clean, helm 10/10, hygiene clean, independent fresh-user live probe (0→1 solved/streak; DB dedup 1→2; Kafka lag 0; traceparent header). Unit 2 landed `e9d4e93` (bookmark/note CRUD + validation + route-collision): Supervisor re-ran unit **164/164**, module IT **24/24** (+common-events 2/2), full-reactor IT **102/102**, F12 n/a (no migration delta), hygiene clean, independent live probe (CRUD/idempotency/400/404/401 + boundary 4000/4001 live, dedupe replay `Skipped duplicate` with state unchanged, Tempo trace with 2 consume spans, lag 0). Unit 3 slice-gate polish (Supervisor-run, verification-only): helm 10/10, F12 5/5-file replay clean, hygiene 0/0, full live probe matrix green (five verdicts w/ submissionIds, hidden-leak 0, RUN 202+poll, 401/400x3/404/422, gateway-internal 401, AC5/AC7/AC4 parity 21/21) - verdicts in the slice briefs + umbrella § Phase 4 acceptance verdict | `docs/briefs/P4b-progress.md` |
 | P5 | 5 — Frontend | **issued 2026-12-27** — sliced into 4 units (user direction: smallest unit first): u1 scaffold+auth, u2 catalog+learning+viz, u3 workspace+dashboard, u4 delivery+E2E+a11y; umbrella carries the audit + decisions D1–D9 | `docs/briefs/P5-frontend.md` (shared registry) |
-| P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **issued 2026-12-27** — Implementer dispatch pending; AC1–AC7 (scaffold green, vitest, live proxy journey through :5173, correlation, hygiene) | `docs/briefs/P5-u1-scaffold-auth.md` |
+| P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **replied 2026-12-27** — Implementer delivered `frontend/` scaffold + auth vertical: lint/tsc/build/prettier green + lockfile committed, vitest **39/39** (7 files), live proxy journey through :5173 (unauth 401 -> register 201 -> MailHog 43-char token -> verify 204 -> login 200 -> authenticated categories 200), `X-Correlation-Id` echo round trip, hygiene clean; per-AC evidence in the brief's Reply; gate pending | `docs/briefs/P5-u1-scaffold-auth.md` |
 
 ## Phase status
 
@@ -157,7 +157,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED; P5 issued, unit 1 dispatch pending)
+## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1 replied, gate pending)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -221,6 +221,21 @@ only Two Sum has published content/test cases for end-to-end execution
 AC1–AC7). Next: dispatch the unit-1 Implementer (fresh subagent), then
 independent gate. Plan-wording note: minikube stays down (standing rule);
 E2E runs against compose only.
+
+**UPDATE (P5-u1 replied, 2026-12-27):** Implementer delivered unit 1
+(scaffold + API client + auth flow) as `frontend/` + this docs update in one
+commit (hash in `git log`; NOT pushed — Supervisor pushes at the gate):
+lint/tsc/build/prettier exit 0, lockfile committed, vitest **39/39** across 7
+files (api client 8, auth store 11, pages 15, shell 5), live proxy journey
+through :5173 (unauth 401 -> register 201 -> MailHog 43-char token -> verify
+204 -> login 200 -> authenticated categories 200) + `X-Correlation-Id` echo
+round trip via `curl -D`; hygiene greps clean (0 TODO/FIXME/stub under
+`frontend/src`). Reply with per-AC evidence in
+`docs/briefs/P5-u1-scaffold-auth.md`; evidence logs + reusable probe script
+under `C:\Users\Home\AppData\Local\Temp\opencode\p5-u1\`. **Next action:**
+Supervisor gate on the unit-1 commit (independent re-runs of lint/tsc/test/
+build + fresh-user live probe), then dispatch unit 2 (catalog + learning +
+visualization) per the umbrella.
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
