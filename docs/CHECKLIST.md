@@ -102,9 +102,9 @@ appended to the same file under `## Reply`. Lifecycle:
 | P2.5 | 2.5 — Observability | gate-PASS (PASS-WITH-FINDINGS) 2026-12-20 — verdict + findings F7–F11 in the brief's "Gate verdict" section | `docs/briefs/P2.5-observability.md` |
 | P3-0 | 3 prerequisite — Flyway autoconfig (closes F4b) | gate-PASS (**PASS**, no findings) 2026-12-20 — verdict in the brief's "Gate verdict" section; F4b closed; gate re-ran the sweep (11/11), both suites (89 unit + 32/32 integration), and the live Flyway proof | `docs/briefs/P3-0-flyway-autoconfig.md` |
 | P3 | 3 — Learning + Visualization | gate-PASS (**PASS-WITH-FINDINGS**) 2026-12-20 — verdict in the brief's "Gate verdict" section; F13 registered; gate re-ran the sweep (6/6), both suites (111 unit + 51 integration), and the live AC1–AC6 probes | `docs/briefs/P3-learning-visualization.md` |
-| P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). Phase verdict to be recorded here after P4b's gate | `docs/briefs/P4-execution-progress.md` (shared registry) |
+| P4 | 4 — Execution + Progress | **split into P4a/P4b** 2026-12-20 (Supervisor revision 1 — the first Implementer session hit the harness 131k-token context ceiling after landing only the execution API skeleton; phase-slice briefs per the plan). **Phase verdict recorded: PASS-WITH-FINDINGS (2026-12-27)** - umbrella brief § Phase 4 acceptance verdict; F15 carried (non-blocking) | `docs/briefs/P4-execution-progress.md` (shared registry) |
 | P4a | 4a - Execution core (API/worker/sandbox/judging content) | **gate PASS-WITH-FINDINGS (2026-12-20)** - gate final verdict on `15d8442`: unit **155** green (`unit-final.log`), full-reactor integration **79** green (`integration-final.log`), F12 replay V1–V2 clean, helm 9/9, hygiene/scope clean; F14/F16 fixed rev 3/4 (worker Running), F17/F18 fixed rev 5 (LEARNING_URI + gateway beforeCommit; gateway errors 0); fail-fast demo bad image → exit 1 explicit preflight cause, restored Running; live probes five verdicts ACCEPTED/WA/CE/TLE/RE (curlExit 0), hidden-leak 0 + fixed message, RUN mode 3 visible/0 leak, 401/404/400/400/422, pagination envelope, gateway internal 401/404 + direct 401/200; outbox 8 PUBLISHED + 8 Kafka `submission.completed` events incl. gate correlationIds + `traceparent`; F4a closed; non-blocking follow-ups F15, F9 note, preflight message polish | `docs/briefs/P4a-execution-core.md` |
-| P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **unit 1 + unit 2 gate-PASS (2026-12-27); unit 3 next** — re-sliced into 3 units (user-directed); unit 1 landed `abe4d96` (consumer + dedupe + streaks + V3 + read API summary/per-problem): Supervisor re-ran unit **160/160**, module IT **13/13** (+common-events 2/2), F12 V1–V3 clean, helm 10/10, hygiene clean, independent fresh-user live probe (0→1 solved/streak; DB dedup 1→2; Kafka lag 0; traceparent header). Unit 2 = AC7 bookmark/note CRUD REST + validation + route-collision extension + live dedupe/Tempo probes + full-reactor integration re-run — **replied**, evidence in the brief § Unit 2 Reply; Unit 2 landed `e9d4e93` (bookmark/note CRUD + validation + route-collision): Supervisor re-ran unit **164/164**, module IT **24/24** (+common-events 2/2), full-reactor IT **102/102**, F12 n/a (no migration delta), hygiene clean, independent live probe (CRUD/idempotency/400/404/401 + boundary 4000/4001 live, dedupe replay `Skipped duplicate` with state unchanged, Tempo trace with 2 consume spans, lag 0). Slice-gate polish = unit 3 | `docs/briefs/P4b-progress.md` |
+| P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **gate-PASS; units 1–3 complete (2026-12-27); Phase 4 closed** — re-sliced into 3 units (user-directed); unit 1 landed `abe4d96` (consumer + dedupe + streaks + V3 + read API summary/per-problem): Supervisor re-ran unit **160/160**, module IT **13/13** (+common-events 2/2), F12 V1–V3 clean, helm 10/10, hygiene clean, independent fresh-user live probe (0→1 solved/streak; DB dedup 1→2; Kafka lag 0; traceparent header). Unit 2 landed `e9d4e93` (bookmark/note CRUD + validation + route-collision): Supervisor re-ran unit **164/164**, module IT **24/24** (+common-events 2/2), full-reactor IT **102/102**, F12 n/a (no migration delta), hygiene clean, independent live probe (CRUD/idempotency/400/404/401 + boundary 4000/4001 live, dedupe replay `Skipped duplicate` with state unchanged, Tempo trace with 2 consume spans, lag 0). Unit 3 slice-gate polish (Supervisor-run, verification-only): helm 10/10, F12 5/5-file replay clean, hygiene 0/0, full live probe matrix green (five verdicts w/ submissionIds, hidden-leak 0, RUN 202+poll, 401/400x3/404/422, gateway-internal 401, AC5/AC7/AC4 parity 21/21) - verdicts in the slice briefs + umbrella § Phase 4 acceptance verdict | `docs/briefs/P4b-progress.md` |
 
 ## Phase status
 
@@ -136,9 +136,12 @@ Phase order, gates, and sequencing dependencies:
       `docs/briefs/P3-learning-visualization.md` § Gate verdict; F7/F8
       carried). Box checked at P4 issuance — ledger correction; the
       verdict itself was recorded in commit `8ce3b0d`.
-- [ ] Phase 4 — Execution + Progress: execution API + sandbox worker;
+- [x] Phase 4 — Execution + Progress: execution API + sandbox worker;
       submission persistence; outbox → `submission-events`; progress/
       streaks/bookmarks/notes
+      **Gate 2026-12-27: PASS-WITH-FINDINGS** (delivered as P4a + P4b
+      units 1–3; verdict + F15 carry in
+      `docs/briefs/P4-execution-progress.md` § Phase 4 acceptance verdict)
 - [ ] Phase 5 — Frontend: Vite + React + TS + MUI + Tailwind + Monaco +
       TanStack Query; landing/auth/roadmap/learning/workspace/dashboard;
       Playwright E2E of the full Two Sum journey
@@ -152,7 +155,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - P4b unit 2 gate PASS; unit 3 next)
+## Current resume point (2026-12-27 - Phase 4 CLOSED, gate PASS-WITH-FINDINGS; Phase 5 next)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -193,10 +196,22 @@ probe (CRUD/idempotency/400/404/401 + boundary 4000/4001 live, dedupe
 replay -> `Skipped duplicate` with dedup/state/streak unchanged, Tempo
 trace = execution publish + 2x progress consume, lag 0). `e9d4e93` was
 local-only at gate time; pushed together with the verdict-docs commit.
-**Next action:** unit 3 slice-gate polish - helm 10/10 re-check, full
-Phase-4 probe matrix, Phase 4 acceptance verdict in the umbrella brief
-`docs/briefs/P4-execution-progress.md` + tick the CHECKLIST Phase 4 box,
-push.
+**Next action:** unit 3 slice-gate polish - COMPLETE (2026-12-27,
+Supervisor-run, verification-only). helm 10/10, F12 5/5-file replay clean
+(execution V1-V2 + progress V1-V3), hygiene 0/0, execution-worker Running,
+full live probe matrix green on a fresh user (five verdicts with
+submissionIds, hidden-leak 0 + fixed message, RUN 202+poll, 401/400x3/
+404/422, gateway-internal 401, pagination envelope, AC7 compact re-run,
+AC5 delta, outbox parity 21/21 + traceparent tail). Evidence:
+`C:\Users\Home\AppData\Local\Temp\opencode\p4-u3-gate\`. Phase 4
+acceptance verdict **PASS-WITH-FINDINGS** recorded in the umbrella brief
+§ Phase 4 acceptance verdict; CHECKLIST Phase 4 box ticked. No new
+findings; F15 carries into Phase 8.
+
+**Next action:** Phase 5 (Frontend) brief issuance per
+`docs/WORKFLOW.md` order. Demo-ready note: 150 problems browsable, but
+only Two Sum has published content/test cases for end-to-end execution
+(content authoring for the rest lands in Phase 7).
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor
@@ -361,7 +376,9 @@ From the Phase 2.5 gate (details + evidence in
   root:root 0660 Docker socket -> preflight BindException; fixed with compose
   `group_add: ["${DOCKER_GID:-0}"]` + RUNBOOK note. Verified preflight OK. **Closed.**
 - **F15** - (P4a, non-blocking, **open**) `docker-java` `3.7.1` literal pin
-  in `services/execution/pom.xml`; dependency-hygiene class F10/F13. Follow-up.
+  in `services/execution/pom.xml`; dependency-hygiene class F10/F13.
+  Carried through the Phase 4 gate (2026-12-27); follow-up lands in
+  Phase 8 (hardening / dependency scanning).
 - **F16** - (P4a, fixed rev 4 `bfbf6f1`) daemon poll thread made the non-web
   worker exit 0 immediately; removed `setDaemon(true)` +
   `SubmissionWorkerLifecycleTest`. Verified worker Running. **Closed.**

@@ -651,3 +651,92 @@ Supervisor: run the P4a interim gate per § revision 2 (stack rebuild,
 preflight fail-fast, independent full-suite re-runs, F12 spot re-run,
 scope review of FIX 1–7, docker-java literal-pin hygiene finding
 (F10/F13 line), F9-class trace note), then the P4b session.
+
+## Phase 4 acceptance verdict (2026-12-27, Supervisor) - **PASS-WITH-FINDINGS**
+
+Phase 4 was delivered and gated in four steps: P4a (execution core, gate
+PASS-WITH-FINDINGS on `15d8442`), then P4b re-sliced by user direction
+into 3 units - unit 1 (consumer/dedupe/streaks/read API, gate PASS on
+`abe4d96`), unit 2 (AC7 bookmark/note CRUD, gate PASS on `e9d4e93`),
+unit 3 (slice-gate polish, Supervisor-run verification-only, no feature
+code - this section). All evidence below was re-run independently by
+the Supervisor; unit verdicts live in the slice briefs.
+
+### Unit 3 evidence (2026-12-27; logs under `C:\Users\Home\AppData\Local\Temp\opencode\p4-u3-gate\`)
+
+- **Helm (AC8):** 10/10 charts render - 9 app charts + library-chart,
+  all exit 0 (`helm.txt`).
+- **F12 (AC8), full phase set on a fresh throwaway `postgres:17-alpine`:**
+  execution V1-V2 + progress V1-V3 = **5/5 files CLEAN** with
+  `ON_ERROR_STOP=1` and schemas pre-created; sanity:
+  `execution.submission`=0, `progress.note`=0, tables present in both
+  schemas; container removed (`f12-replay.ps1`).
+- **Hygiene (AC8):** 0 TODO/FIXME/XXX and 0 plaintext-password hits
+  across `services/execution`, `services/progress`, `sandbox-image`.
+- **Compose (AC8):** execution healthy, **execution-worker running**
+  (F4a closed), progress/kafka/postgres/gateway healthy; worker +
+  outbox-relay logs ECS-structured with correlationId.
+- **Live probe matrix (fresh FREE_USER through gateway :8080;
+  `matrix-transcript.txt`, `run-probe.ps1`):**
+  - **AC1** five verdicts, each with submissionId: correct hashmap ->
+    ACCEPTED (`6da825be`); swapped index pairs -> WRONG_ANSWER
+    (`8f0ef46f`); `while(true)` with reachable break ->
+    TIME_LIMIT_EXCEEDED (`4ebf65b4`, "Execution exceeded the time
+    limit"); syntax error -> COMPILE_ERROR (`e2b25c97`, javac message);
+    `nums[10]` -> RUNTIME_ERROR (`9ad92c0f`, "Test case tc-visible-1
+    threw an exception").
+  - **AC3** visible-pass/hidden-fail solution -> WRONG_ANSWER + fixed
+    message "One or more hidden test cases failed"; response grep:
+    `tc-hidden`=0, hidden inputs=0, hidden expected values absent
+    (visibleTests exposes only tc-visible ids/outputs). RUN mode:
+    `POST /api/v1/executions` -> **202** `{submissionId, QUEUED}` ->
+    COMPLETED/ACCEPTED with `mode=RUN`, tc-hidden grep=0, 3 visible
+    results only. (403 + `X-Service-Token` negatives + hidden-data log
+    asserts: integration tests, green.)
+  - **AC4** outbox parity: **21 submissions = 21 PUBLISHED, 0 other
+    statuses**; topic tail record carries a live `traceparent:00-...`
+    header; progress `consumer_dedup`=13 = every consumed event.
+  - **AC5** summary zeros -> `{solvedCount:1, attemptedCount:1,
+    currentStreak:1, longestStreak:1, lastActiveDate:"2026-12-28"}`;
+    per-problem SOLVED attempts=7 accepted=2. Dedupe replay, streak
+    day-boundary units, traceparent continuation: unit 1/2 gate
+    evidence (live replay -> `Skipped duplicate` + Tempo trace with two
+    consume spans at the unit-2 gate).
+  - **AC6** no-token 401; bad language / blank / 200k-char code ->
+    400 x3; unknown submission 404; content-less published problem
+    (merge-sorted-array) -> **422**; gateway probe of
+    `/internal/v1/problems/{id}/judging` -> **401**; pagination
+    envelope `content,page,size,totalElements,totalPages`.
+  - **AC7** compact re-run: bookmark POST 200 / DELETE 204; note
+    create 201 / list 1 / delete 204 (full evidence: unit-2 gate).
+  - **AC2** `SandboxContainmentIntegrationTest`:
+    networkEgressIsBlockedInsideTheSandbox,
+    memoryBombIsContainedByTheMemoryLimit,
+    fileWriteOutsideWorkIsDenied, forkBombIsStoppedByThePidsLimit
+    (+ no-container-residue / host-health asserts) - green in the
+    unit-2-gate full-reactor IT re-run.
+- **Suites (AC8, fresh at the unit-2 gate; code unchanged since
+  `e9d4e93`):** full-reactor unit **164/164**; full-reactor
+  integration **102/102** (AC8 baseline was 111 unit + 51 integration;
+  new totals stated). Progress module IT 24/24 + common-events 2/2.
+- **Fail-fast (AC8):** demonstrated once at the P4a gate (nonexistent
+  image tag -> loud preflight error, exit 1; restored) - AC requires one
+  demonstration; not repeated.
+- **Supervisor script bugs during unit 3 (documented; no product
+  defects):** the matrix script polled `/api/v1/executions/{executionId}`
+  but RUN returns `submissionId` like SUBMIT (fixed, re-probed green);
+  the verdict-expectation echo printed the hashtable type instead of the
+  field value (cosmetic; the verdicts themselves were correct).
+
+### Ledger after Phase 4
+
+- Closed during the phase: F4a (worker lifecycle), F8/F18 (gateway
+  correlation header), F14/F16/F17 (P4a revisions 3-5).
+- Extended: F9 (execution->learning trace note; non-blocking).
+- **Open, non-blocking: F15** (`docker-java` 3.7.1 literal pin) -
+  carries into Phase 8 (hardening / dependency scanning).
+- No new findings from P4b units 1-3.
+
+**Phase 4 verdict: PASS-WITH-FINDINGS** (all AC1-AC8 verified; single
+carried non-blocking finding F15). CHECKLIST Phase 4 box ticked; resume
+point -> Phase 5 (Frontend) brief issuance.

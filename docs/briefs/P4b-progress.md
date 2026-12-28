@@ -2,8 +2,9 @@
 
 - Phase: 4 slice B (of 2) — Execution + Progress
 - Issued: 2026-12-20 by Supervisor (revision 1 split of P4)
-- Status: issued — **starts only after P4a's gate verdict is recorded**
-  (see `docs/briefs/P4a-execution-core.md` § Gate verdict)
+- Status: **complete — all 3 units gated; Phase 4 closed 2026-12-27**
+  (unit verdicts below; umbrella `docs/briefs/P4-execution-progress.md`
+  § Phase 4 acceptance verdict)
 - Read together with: `docs/briefs/P4-execution-progress.md` (shared
   registry — audit facts, decisions D1–D8, requirements) and
   `.kilo/agent/implementer.md`. Decision D7 binds this slice; the D8
@@ -550,3 +551,16 @@ V1-V3 replay stands).
 re-check, full Phase-4 probe matrix, Phase 4 acceptance verdict in the
 umbrella brief `docs/briefs/P4-execution-progress.md` + CHECKLIST Phase 4
 box, then push.
+
+### Unit 3 slice-gate polish - Supervisor (2026-12-27) - complete
+
+Unit 3 was Supervisor-run (verification-only, no feature code, no
+Implementer commit): helm 10/10, F12 5/5-file replay clean (execution
+V1-V2 + progress V1-V3), hygiene 0/0, execution-worker Running, full live
+probe matrix green on a fresh user (five verdicts with submissionIds,
+hidden-leak 0 + fixed message, RUN mode 202+poll, negatives
+401/400x3/404/422, gateway-internal 401, pagination envelope, AC7
+compact re-run, AC5 delta, outbox parity 21/21 + traceparent tail).
+Evidence + **Phase 4 acceptance verdict: PASS-WITH-FINDINGS** (F15
+carried, non-blocking): umbrella brief `docs/briefs/P4-execution-progress.md`
+§ Phase 4 acceptance verdict. **Phase 4 closed**; resume point -> Phase 5.
