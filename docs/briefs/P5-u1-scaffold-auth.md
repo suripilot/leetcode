@@ -278,3 +278,53 @@ No phase box ticked, no gate verdict written; brief status line → replied.
   `npm run build` and one independent fresh-user live probe; the probe script
   is reusable at `...\opencode\p5-u1\live-probe.ps1`.
 
+---
+
+## Gate verdict (Supervisor, 2026-12-27) — **PASS**
+
+Independently re-run on `6e7ece1` (tree clean; commit scope verified:
+`frontend/**` + CHECKLIST + this brief only — no backend/infra files):
+
+- **AC1 PASS** — Supervisor re-run: `npm run lint`, `npx tsc --noEmit`,
+  `npm run test`, `npm run build` all exit 0 (logs
+  `...\p5-u1-gate\{lint,tsc,test,build}.log`); lockfile committed;
+  `git check-ignore` confirms `frontend/node_modules` + `frontend/dist`.
+- **AC2 PASS** — Supervisor re-run: **39/39 tests, 7 files** (matches the
+  Reply); deliverable-6 coverage visible in the test names.
+- **AC3 PASS** — Supervisor's OWN fresh-user probe through `:5173`
+  (`gate-probe.ps1`, transcript in `...\p5-u1-gate\`): unauth categories
+  **401** -> register **201** `{userId,email}` -> MailHog token **43 chars**
+  -> verify **204** -> login **200** (`FREE_USER`, Bearer, 900s) ->
+  authenticated categories **200** (23 categories, problem-count sum 150).
+- **AC4 PASS** — covered by the re-run suite (register bounds mirroring,
+  login 401/403/423 distinct states, verify 204 -> success, logout clears).
+- **AC5 PASS** — live `curl -D` round trip: sent
+  `X-Correlation-Id: 819dbcb3-6300-4300-911e-ef67050148c2` -> response
+  header echoes the identical id. Mocked-fetch assertions green in-suite.
+- **AC6 PASS** — Supervisor sweeps: 0 real credentials in `frontend/`
+  (bootstrap-admin/vault/admin-email greps = 0; password literals are test
+  fixtures + UI copy only); the single TODO-regex hit is the UUID-v4
+  template `xxxx-...` in `api/correlation.ts` (false positive);
+  `localhost:808` only in `vite.config.ts` + README (allowed locations);
+  0 `any` in the API client.
+- **AC7 PASS** — brief Status -> replied + Reply appended; CHECKLIST
+  tracker row -> replied + resume-point UPDATE in the same commit; no
+  phase box ticked, no verdict written by the Implementer.
+
+Extra evidence beyond the ACs: refresh-rotation family semantics verified
+live — refresh returns a new pair (refresh token rotated), reuse of the old
+refresh token -> **401** (family revoked), new access token -> **200**.
+
+Observations (NOT findings): (1) the refreshed access token can be
+byte-identical when issued within the same second (deterministic RS256
+claims) — rotation + revocation are proven by the refresh token and the
+401-on-reuse; (2) the Implementer's first probe used GET on verify-email
+(405 — the endpoint is POST-only; the frontend always POSTs) — probe-side
+artifact, product correct; (3) the Reply's implementation notes (Tailwind
+without preflight under MUI CssBaseline, one-shot hydration + verify guard,
+noValidate forms with mirrored JS validation) are sound and consistent
+with D2/D5.
+
+**Verdict: PASS.** Resume point -> **unit 2** (catalog + learning +
+visualization) per the umbrella slicing.
+

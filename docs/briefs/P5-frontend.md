@@ -178,6 +178,12 @@ another's scope.
 | 3 | `P5-u3-workspace-dashboard.md` | Monaco workspace (run/submit/poll/results/hints/localStorage draft); submission history; dashboard (summary/streak/per-problem/bookmarks/notes CRUD); vitest + live probes | solve Two Sum in the UI: run → submit → ACCEPTED → dashboard delta |
 | 4 | `P5-u4-delivery-e2e.md` | delivery: multi-stage Dockerfile + nginx (SPA fallback + `/api` proxy) + compose `web` service + helm `web` chart + CI job; Playwright E2E full Two Sum journey against compose; a11y axe contrast pass; RUNBOOK frontend section; full-reactor regression re-run; phase verdict | E2E green against compose-served frontend (`:3000`); helm 11/11; a11y zero serious/critical |
 
+Slicing clarification (Supervisor, 2026-12-27, S1): the U2 row's "ALL
+sections A–I" is the PHASE-level goal — section F (Monaco editor +
+run/submit/draft-save + hints panel) is unit-3 scope per the U3 row and the
+unit-1 gate note; unit 2 delivers sections A–E, G (read-only), H, I with
+zero placeholder code. Recorded in `docs/briefs/P5-u2-catalog-learning.md`.
+
 ## Binding design decisions
 
 - **D1 — Location:** `frontend/` at the repo root (plan § Maven structure).
@@ -290,8 +296,8 @@ Supervisor pushes.**
 
 | Unit | Brief | Status |
 | --- | --- | --- |
-| 1 | `docs/briefs/P5-u1-scaffold-auth.md` | issued — dispatch pending |
-| 2 | `docs/briefs/P5-u2-catalog-learning.md` | not yet issued |
+| 1 | `docs/briefs/P5-u1-scaffold-auth.md` | **gate PASS** (2026-12-27) on `6e7ece1` |
+| 2 | `docs/briefs/P5-u2-catalog-learning.md` | issued — dispatch pending |
 | 3 | `docs/briefs/P5-u3-workspace-dashboard.md` | not yet issued |
 | 4 | `docs/briefs/P5-u4-delivery-e2e.md` | not yet issued |
 
