@@ -489,3 +489,64 @@ nothing pushed. One local commit on `master`.
   trace is by-design per unit 1 (documented above); if Phase 6 ever wants
   one end-to-end trace from HTTP submit through consumer, that is a
   common-events change — not proposed now.
+
+### Unit 2 gate verdict — Supervisor (2026-12-27) — PASS
+
+Scope gated: **unit 2 only** (AC7 bookmark/note CRUD REST + validation +
+route-collision extension + live dedupe/Tempo probes). Commit `e9d4e93`
+(7 files, +762/-15), tree clean; scope confined to `services/progress/**`
++ `docs/**`. No migration files touched → F12 replay not needed (unit 1's
+V1-V3 replay stands).
+
+- Supervisor **re-ran independently** (Reply not trusted; logs under
+  `C:\Users\Home\AppData\Local\Temp\opencode\p4b-u2-gate\`):
+  - Module IT `-pl services/progress -am`: common-events 2/2 + progress
+    **24/24** (BookmarkNoteApi 11, ProgressApi 8, Migration 1, Consumer 3,
+    Trace 1), BUILD SUCCESS (`module.log`).
+  - Full-reactor unit: **164/164**, BUILD SUCCESS (`unit.log`) - baseline
+    160 + 4 new `NoteRequestValidationTest`; progress module unit 9/9.
+  - Full-reactor integration: **102/102**, BUILD SUCCESS (`integration.log`):
+    common-events 2, identity 13, user-rbac 12, learning 17, visualization 9,
+    execution 23, progress 24, notification 1, analytics 1. Implementer's
+    totals confirmed; the dispatch estimate of ~91 is void.
+- Code review: idempotent bookmark upsert via
+  `INSERT ... ON CONFLICT (user_id, problem_id) DO NOTHING`; delete
+  idempotent (0 rows -> 204); owner-scoped queries everywhere;
+  `NoteNotFoundException` -> 404 and validation/type-mismatch -> 400
+  problem+json (mirrors the execution handler); constructor injection kept;
+  literal `notes`/`summary` segments win the `{problemId}` collision (IT
+  `literalNotesSegmentsNeverCollideWithTheProblemIdVariable`).
+- Independent live probe (probe v3, fresh users A+B,
+  `gate-probe-v3-transcript.txt`): summary zeros -> `{1,1,1,1,"2026-12-28"}`
+  after COMPLETED/ACCEPTED; bookmark POST x2 identical 200 + flag flips
+  true/false, DELETE x3 -> 204/204/204; note create x2 -> 201, list
+  oldest-first, update -> 200 (edited body verified); **boundary verified
+  live: blank/whitespace/4001 chars -> 400, exactly 4000 -> 201**; unknown
+  id -> 404 x2; foreign PUT/DELETE -> 404/404 + foreign list `[]` + owner's
+  note unchanged; no-token -> 401 x2; cleanup leaves 0 note rows; Kafka lag
+  0 (16/16).
+- **Dedupe replay (independent):** republished the captured record
+  byte-identical (payload + `traceparent` header) via
+  `kafka-console-producer.sh --property parse.headers=true` ->
+  `Skipped duplicate submission.completed eventId=d9078894-...` with a NEW
+  spanId but the SAME traceId; `consumer_dedup` stayed 6, state `SOLVED|1|1`
+  and streak untouched.
+- **Tempo (independent):** trace `33285e11514d2b8938c1b8d26a3b6e3a` =
+  `execution publish submission-events` (root) + **two** `progress consume
+  submission-events` child spans (original + replay) - trace continuation
+  confirmed live; processing logs carry ECS `traceId`/`spanId`/`correlationId`.
+- Hygiene: 0 TODO/FIXME/XXX under `services/progress/src`; 0 `REFERENCES`
+  in migrations; no secrets; Kafka listener auto-startup still false in
+  test yml (new ITs need no Kafka).
+- Supervisor probe-script bugs documented for the record (no product
+  defects found): v1 used `.id` instead of `noteId`, hit `GetOffsetShell`
+  removed in Kafka 4.x, and replayed an empty payload; v2 had PS stdin-pipe
+  CRLF corrupting `--timeout-ms` and argument-mode `+` concatenation
+  splitting the `-d` argument (truncated JSON sent; the `400000000000`
+  write-out was 400 + curl `000` codes for stray URL args), so the
+  4000/4001 boundary was not genuinely exercised until v3.
+
+**Verdict: PASS.** Resume point -> **unit 3** slice-gate polish: helm 10/10
+re-check, full Phase-4 probe matrix, Phase 4 acceptance verdict in the
+umbrella brief `docs/briefs/P4-execution-progress.md` + CHECKLIST Phase 4
+box, then push.
