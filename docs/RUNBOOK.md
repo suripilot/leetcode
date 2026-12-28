@@ -354,7 +354,7 @@ curl.exe -s -H "Authorization: Bearer $tok" "http://localhost:8080/api/v1/submis
 curl.exe -s -X POST http://localhost:8080/api/v1/executions -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -d '{\"problemId\": \"00000002-0000-4000-8000-00000000002c\", \"language\": \"java\", \"code\": \"class Solution { public int[] twoSum(int[] nums, int target) { return new int[] { 0, 1 }; } }\"}'
 ```
 
-### Progress consumer & read API (P4b unit 1)
+### Progress consumer & API (P4b units 1–2)
 
 `progress` consumes `submission-events` (group `progress-submission-consumer`,
 `auto-offset-reset: earliest` — events published while progress was down are
@@ -374,16 +374,25 @@ redelivers — the dedupe table absorbs it. Ops notes:
   (`DELETE FROM progress.consumer_dedup WHERE processed_at < now() -
   interval '90 days'`), but pruning removes replay protection for events
   older than the prune window.
-- **Read API** (`/api/v1/progress/**` via gateway → progress :8086,
-  authority `PROBLEM_VIEW`):
+- **API** (`/api/v1/progress/**` via gateway → progress :8086,
+  authority `PROBLEM_VIEW`; every endpoint owner-scoped — foreign/unknown
+  ids never surface another user's data):
 
 | Endpoint | Notes |
 | --- | --- |
 | `GET /api/v1/progress/summary` | owner-scoped solved/attempted counts + current/longest streak + last active date; zeros for an inactive user |
 | `GET /api/v1/progress/{problemId}` | owner-scoped state for one problem; never-attempted → 200 with `status` null + zeroed counters (decision D7); literal `summary` segment wins over `{problemId}` |
+| `POST /api/v1/progress/{problemId}/bookmark` | 200 `{"problemId","bookmarked":true}` — idempotent upsert (`ON CONFLICT DO NOTHING`) |
+| `DELETE /api/v1/progress/{problemId}/bookmark` | 204 — idempotent (deleting a non-bookmark is still 204) |
+| `GET /api/v1/progress/{problemId}/notes` | caller's own notes on one problem, oldest first |
+| `POST /api/v1/progress/{problemId}/notes` | 201; body `{"body":"..."}` — blank or >4000 chars → 400 (Bean Validation + the `progress.note` CHECK) |
+| `PUT /api/v1/progress/notes/{noteId}` | 200 with the updated note; foreign/unknown id → 404 |
+| `DELETE /api/v1/progress/notes/{noteId}` | 204; foreign/unknown id → 404 |
 
-Bookmark/note CRUD endpoints are NOT part of this slice (tables exist via
-V3; REST endpoints are a later unit).
+Route-collision contract: the literal `summary`/`notes` segments always win
+over the `{problemId}` UUID variable; a bare non-UUID literal
+(`GET /api/v1/progress/notes`) is a 400 UUID-conversion failure, asserted by
+the module integration tests.
 
 ### Windows vs Linux
 

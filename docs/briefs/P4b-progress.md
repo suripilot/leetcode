@@ -319,3 +319,173 @@ dispatches were cancelled; the inherited WIP was audited and kept.
   full-reactor integration re-run), then unit 3 slice-gate polish
   (helm 10/10 re-check, full probe matrix, Phase 4 verdict in the umbrella
   brief). Supervisor pushed `abe4d96` + this verdict commit.
+
+### Unit 2 Reply — bookmarks + notes CRUD (AC7) + live probes (2026-12-27)
+
+**Unit 2 scope landed:** AC7 bookmark/note CRUD REST on the audited WIP
+(DTOs/entities/repositories kept as-is — all correct), request validation,
+route-collision extension, live probes (CRUD/idempotency/validation/404/
+401 + manual dedupe replay + Tempo trace probe), full-reactor integration
+re-run, RUNBOOK/CHECKLIST. No phase box ticked, no gate verdict written,
+nothing pushed. One local commit on `master`.
+
+#### Decisions & deviations
+
+1. **No migration changes** — V3 already carries `progress.bookmark` /
+   `progress.note` exactly per D7; unit 2 added zero new migration files,
+   so **no F12 replay was needed** (stated per the unit brief; the unit-1
+   V1–V3 replay stands).
+2. **D7 route shapes implemented as written** — bookmark is
+   `POST`/`DELETE /api/v1/progress/{problemId}/bookmark` (not PUT); notes
+   are `GET/POST /api/v1/progress/{problemId}/notes` +
+   `PUT/DELETE /api/v1/progress/notes/{noteId}`. The literal `notes`
+   segment appears both as a sub-resource and (with `{noteId}`) as a
+   second-level literal — neither can collide with `{problemId}` (Spring
+   pattern specificity); asserted by
+   `literalNotesSegmentsNeverCollideWithTheProblemIdVariable` (bare
+   `/api/v1/progress/notes` stays the unit-1 400 UUID-conversion failure;
+   `/api/v1/progress/notes/{uuid}` reaches the owner-scoped note handler →
+   404 for an unknown id, never a conversion 400).
+3. **404/400 mapping** — new `ProgressExceptionHandler` (`@RestControllerAdvice`,
+   `internal/web`) mirrors the execution service's `ExecutionExceptionHandler`
+   pattern: `NoteNotFoundException` → 404 problem+json,
+   `MethodArgumentNotValidException`/`ConstraintViolationException` → 400,
+   `MethodArgumentTypeMismatchException` → 400 (keeps the unit-1 bare
+   `notes` literal contract).
+4. **Write transactions** — controller write methods carry `@Transactional`
+   (the `@Modifying` native upsert/delete need one); reads stay
+   transaction-free. Constructor injection extended with `NoteRepository`
+   only — no new services, no new beans beyond the advice.
+5. **Probe-script counting artifact (documented, not a product issue):**
+   the transcript's `@($json | ConvertFrom-Json).Count` idiom on PS 5.1
+   mis-counts an empty JSON array as 1 ("foreign list size: 1", "final list
+   size: 1"). Ground truth re-verified: raw API bodies are `[]` for both the
+   foreign user and the post-delete owner, and
+   `SELECT count(*) FROM progress.note` = 0 after cleanup. The ITs assert
+   list sizes through Jackson (`json().size()`), deterministically.
+
+#### AC7 evidence
+
+- **Unit:** `NoteRequestValidationTest` 4/4 — normal + exactly-4000 body
+  valid; null/empty/whitespace rejected; 4001 rejected (the API-side twin
+  of the `progress.note` CHECK).
+- **Integration** (`mvn.cmd -B -ntp -pl services/progress -am test
+  "-DexcludedGroups=" "-Dgroups=integration"`): progress module **24/24**
+  green — `BookmarkNoteApiIntegrationTest` 11 new:
+  `bookmarkUpsertIsIdempotentAndFlipsThePerProblemFlag`,
+  `bookmarkDeleteIsIdempotent` (delete-without-bookmark also 204),
+  `bookmarksAreOwnerScoped` (foreign delete cannot remove the owner's row),
+  `noteCrudHappyPath`, `noteListIsOldestFirst` (+ other-problem note
+  excluded), `blankAndOversizedBodiesAre400` (empty/whitespace/4001 on
+  POST and PUT; 4000 = valid boundary → 201),
+  `foreignAndUnknownNoteIdsAre404` (PUT+DELETE, owner still intact),
+  `literalNotesSegmentsNeverCollideWithTheProblemIdVariable`,
+  `unauthenticatedBookmarkAndNoteProbesAre401` (×6 routes),
+  `aTokenWithoutProblemViewGets403OnBookmarkAndNoteRoutes` (×6 routes),
+  `noteIdsAreUniquePerCreate`; plus unit 1's 13 unchanged
+  (`ProgressApiIntegrationTest` 8 — incl. the unit-1 bookmarked flag test —
+  migration 1, consumer 3, trace 1). `common-events` 2/2 via `-am`.
+- **Live probes** (fresh user `p4b-u2-20261227203105@leetcode150.dev`,
+  script `live-u2.ps1`, transcript `live-u2-transcript.txt` under
+  `C:\Users\Home\AppData\Local\Temp\opencode\p4b-u2\`; second user
+  `p4b-u2-b-...` for the foreign probes). Key HTTP codes:
+
+  ```text
+  register 201 / verify-email 204 / login ok (userId b39ab3ef-37be-435a-8c0f-a351ad499edd)
+  submit Two Sum -> COMPLETED/ACCEPTED; summary {solvedCount:1, attemptedCount:1,
+    currentStreak:1, longestStreak:1, lastActiveDate:"2026-12-28"}
+  bookmark POST#1 200 {"problemId":"...002c","bookmarked":true}
+  bookmark POST#2 200 (identical body - idempotent)
+  per-problem bookmarked=true 200
+  bookmark DELETE#1 204 / DELETE#2 204 (idempotent)
+  per-problem bookmarked=false 200
+  note create x2 -> 201 (noteId bab7c8f4..., ac398eea...)
+  list -> 200, 2 items oldest first
+  update note1 -> 200 body "first note edited" (updatedAt advanced)
+  foreign PUT note1 404 / foreign DELETE note1 404 / foreign list [] (owner-scoped)
+  blank body 400 / whitespace 400 / 4001 chars 400 / blank on PUT 400
+  unknown note PUT 404 / unknown note DELETE 404
+  delete note1 204 / delete note2 204 / final list []
+  no-token POST bookmark 401 / GET notes 401 / POST notes 401 / PUT notes 401
+  ```
+
+- **Live dedupe evidence (manual replay — method + result):** took the
+  demo user's already-applied `submission.completed` event
+  (`eventId=b9005929-e89c-4285-9fd4-97075d33bf0e`, submission
+  `e786dc1e-...`) from `submission-events`
+  (`kafka-console-consumer.sh ... --property print.headers=true`), then
+  re-published the **identical payload + eventId + original `traceparent`
+  header** via `kafka-console-producer.sh --property parse.headers=true`
+  inside `leetcode150-kafka-1` (header section + TAB + payload). Topic
+  tail confirms two records with the same eventId/header. Consumer log:
+
+  ```text
+  2026-12-28T02:31:10Z Processed submission.completed eventId=b9005929-... verdict=ACCEPTED   (original)
+  2026-12-28T02:32:06Z Skipped duplicate submission.completed eventId=b9005929-... (replay)
+  ```
+
+  `progress.consumer_dedup` count **unchanged at 3** (ON CONFLICT DO
+  NOTHING inserted no row); user state `SOLVED|1|1` and streak `1|1|
+  2026-12-28` unchanged before/after; summary identical
+  (`{1,1,1,1,"2026-12-28"}`).
+
+- **Tempo trace probe:** the event's `traceparent` header carries trace
+  `35f606de6a81b71dede9900fe65de097`. `GET localhost:3200/api/traces/<id>`
+  returns (OTLP-shaped batches):
+
+  ```text
+  execution | publish submission-events    | span=z+Ob8gQmEAc= parent=(root)
+  progress  | consume submission-events    | span=+2DmYtYYyzg= parent=z+Ob8gQmEAc=
+  progress  | consume submission-events    | span=a1lb6q7wK4U= parent=z+Ob8gQmEAc=
+  ```
+
+  The consumer span joins the **same trace** as the submission's relay
+  publish leg — and the replayed consumption appears as a second child
+  span (same traceparent replayed), on the same trace. Note: the relay's
+  `publish` span is the trace root (it does not continue the submission
+  HTTP trace); the AC5 binding evidence for producer→consumer continuation
+  remains the unit-1 IT `SubmissionEventConsumerTraceIntegrationTest`.
+
+#### AC8 share (this unit)
+
+- **Full-reactor unit:** `mvn.cmd -B -ntp test` → **164/164** green
+  (160 baseline + 4 new validation tests): 7 + 2 + 10 + 4 + 55 + 12 + 14
+  + 13 + 38 + 9 (progress) + 0 + 0. `unit-full-reactor.log`.
+- **Full-reactor integration re-run** (deferred from unit 1):
+  `mvn.cmd -B -ntp test "-DexcludedGroups=" "-Dgroups=integration"` →
+  **102/102** green, BUILD SUCCESS (`it-full2.log`): common-events 2,
+  identity 13, user-rbac 12, learning 17, visualization 9, execution 23,
+  progress **24**, notification 1, analytics 1. (The dispatch estimate of
+  ~91 assumed unit 1 added 12 progress ITs; unit 1 actually added 13 and
+  the P4a 79 baseline counts differ by one outside progress — actual
+  totals above are authoritative.)
+- **F12:** no migration files touched by unit 2 → replay not needed
+  (decision #1 above); unit-1's V1–V3 replay stands.
+- **Hygiene:** TODO/FIXME/XXX = 0 under `services/progress/src`; migration
+  `REFERENCES` = 0 (V3 unchanged, remote ids only); no hardcoded secrets;
+  Kafka listener auto-startup still false in `src/test/resources/application.yml`
+  (untouched — the new ITs need no Kafka); `X-Correlation-Id` echo via the
+  common-web filter unchanged.
+- **Scope:** diff touches only `services/progress/**`, `docs/RUNBOOK.md`,
+  `docs/CHECKLIST.md`, this brief. Helm/compose/init scripts/other services
+  untouched (helm re-check deferred to unit 3 per the re-slice).
+
+#### Files (unit 2)
+
+- New: `internal/web/ProgressExceptionHandler.java`; tests
+  `BookmarkNoteApiIntegrationTest`, `api/NoteRequestValidationTest`.
+- Modified: `internal/web/ProgressController.java` (bookmark upsert/delete +
+  notes CRUD + javadoc), `docs/RUNBOOK.md` (endpoint table extended,
+  "NOT part of this slice" note replaced by the route-collision contract),
+  `docs/CHECKLIST.md` (P4b tracker row → unit 2 replied), this brief.
+- Audited WIP kept unchanged: `api/BookmarkResponse|NoteRequest|NoteResponse`,
+  `internal/Bookmark(+Pk)|BookmarkRepository|Note|NoteRepository|NoteNotFoundException`.
+
+#### Follow-ups (proposals only, out of unit 2 scope)
+
+- Unit 3: helm 10/10 re-check, full Phase-4 probe matrix, Phase 4 verdict
+  in the umbrella brief.
+- Optional: the relay `publish` span not continuing the submission HTTP
+  trace is by-design per unit 1 (documented above); if Phase 6 ever wants
+  one end-to-end trace from HTTP submit through consumer, that is a
+  common-events change — not proposed now.
