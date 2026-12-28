@@ -1,0 +1,204 @@
+{
+    "version":  1,
+    "explanation":  {
+                        "hints":  [
+                                      "Start with the brute force idea and get it correct before optimizing: two nested loops over all pairs of positions.",
+                                      "Notice what the brute force repeats: for every element it asks, has the complement been seen before? Asking repeatedly is what costs the time.",
+                                      "A hashmap answers that question in constant time. Keep one hashmap of the values seen so far, mapped to their positions.",
+                                      "For each element, compute complement = target - value. Look it up first, then record the current value. If the lookup hits, you are done."
+                                  ],
+                        "paragraphs":  [
+                                           "The task: given a list of integers called nums and an integer called target, find two different positions in the list whose values add up to the target, and return those two positions. The same position cannot be used twice, and the data guarantees that exactly one valid pair exists.",
+                                           "The obvious first idea is to try every pair. Walk the list, and for each element compare it with every later element. If two values sum to the target, stop and report their positions. This works and is easy to reason about, but it checks roughly n-squared pairs, which gets slow on long lists.",
+                                           "The faster idea keeps a hashmap of everything seen so far: each value mapped to the position where it was first seen. For the current element, compute the complement, which is target minus the current value, and ask the hashmap whether the complement was already seen. If yes, the pair is complete. If no, record the current value and move on. One pass, one hashmap.",
+                                           "Two details matter. First, check the hashmap before recording the current value, otherwise an element could pair with itself. Second, when the same value appears twice, for example [3, 3] with target 6, the two positions are different even though the values are equal, so storing the first position of each value is safe."
+                                       ]
+                    },
+    "approaches":  [
+                       {
+                           "code":  "public int[] twoSum(int[] nums, int target) {\n    for (int i = 0; i \u003c nums.length; i++) {\n        for (int j = i + 1; j \u003c nums.length; j++) {\n            if (nums[i] + nums[j] == target) {\n                return new int[] {i, j};\n            }\n        }\n    }\n    throw new IllegalArgumentException(\"no valid pair exists\");\n}",
+                           "name":  "Brute force: all pairs",
+                           "notes":  "The inner loop starts at i + 1, so no position is ever paired with itself and no pair is checked twice. The trailing throw is unreachable under the guarantee that exactly one pair exists.",
+                           "language":  "java",
+                           "description":  "Compare every element with every later element until a pair sums to the target. Simple and always correct; the price is quadratic time.",
+                           "timeComplexity":  "O(n^2)",
+                           "spaceComplexity":  "O(1)"
+                       },
+                       {
+                           "code":  "import java.util.HashMap;\nimport java.util.Map;\n\npublic int[] twoSum(int[] nums, int target) {\n    Map\u003cInteger, Integer\u003e seen = new HashMap\u003c\u003e();\n    for (int i = 0; i \u003c nums.length; i++) {\n        int complement = target - nums[i];\n        Integer partner = seen.get(complement);\n        if (partner != null) {\n            return new int[] {partner, i};\n        }\n        seen.put(nums[i], i);\n    }\n    throw new IllegalArgumentException(\"no valid pair exists\");\n}",
+                           "name":  "One pass with a hashmap",
+                           "notes":  "Checking the hashmap before recording the current value prevents an element from pairing with itself. The hashmap holds at most n entries, which is the space trade-off for linear time.",
+                           "language":  "java",
+                           "description":  "Scan the list once. For each value, look up its complement (target minus the value) in a hashmap of previously seen values; on a hit, report the pair. On a miss, record the current value with its position.",
+                           "timeComplexity":  "O(n)",
+                           "spaceComplexity":  "O(n)"
+                       }
+                   ],
+    "executionTrace":  {
+                           "input":  {
+                                         "nums":  [
+                                                      2,
+                                                      7,
+                                                      11,
+                                                      15
+                                                  ],
+                                         "target":  9
+                                     },
+                           "steps":  [
+                                         {
+                                             "hit":  false,
+                                             "step":  1,
+                                             "index":  0,
+                                             "value":  2,
+                                             "complement":  7,
+                                             "explanation":  "Scan 2. The complement is 9 - 2 = 7. The hashmap is empty, so the lookup misses. Record 2 at position 0.",
+                                             "hashmapState":  {
+
+                                                              }
+                                         },
+                                         {
+                                             "hit":  true,
+                                             "step":  2,
+                                             "index":  1,
+                                             "value":  7,
+                                             "complement":  2,
+                                             "explanation":  "Scan 7. The complement is 9 - 7 = 2, and the hashmap already holds 2 at position 0. The pair is complete: positions [0, 1].",
+                                             "hashmapState":  {
+                                                                  "2":  0
+                                                              }
+                                         }
+                                     ],
+                           "result":  {
+                                          "sum":  9,
+                                          "values":  [
+                                                         2,
+                                                         7
+                                                     ],
+                                          "indices":  [
+                                                          0,
+                                                          1
+                                                      ]
+                                      },
+                           "approach":  "One pass with a hashmap"
+                       },
+    "complexityComparison":  {
+                                 "summary":  "The brute force checks up to n-squared pairs and uses no extra memory. The hashmap approach scans once and answers each complement lookup in constant time, trading at most n hashmap entries for linear time. For this problem the hashmap version is the one to reach for.",
+                                 "optimized":  {
+                                                   "time":  "O(n)",
+                                                   "space":  "O(n)"
+                                               },
+                                 "bruteForce":  {
+                                                    "time":  "O(n^2)",
+                                                    "space":  "O(1)"
+                                                }
+                             },
+    "testCases":  [
+                      {
+                          "id":  "tc-visible-1",
+                          "input":  {
+                                        "nums":  [
+                                                     2,
+                                                     7,
+                                                     11,
+                                                     15
+                                                 ],
+                                        "target":  9
+                                    },
+                          "hidden":  false,
+                          "explanation":  "2 + 7 = 9, and the values sit at positions 0 and 1.",
+                          "expectedOutput":  [
+                                                 0,
+                                                 1
+                                             ]
+                      },
+                      {
+                          "id":  "tc-visible-2",
+                          "input":  {
+                                        "nums":  [
+                                                     3,
+                                                     2,
+                                                     4
+                                                 ],
+                                        "target":  6
+                                    },
+                          "hidden":  false,
+                          "explanation":  "2 + 4 = 6 at positions 1 and 2; position 0 takes part in no valid pair.",
+                          "expectedOutput":  [
+                                                 1,
+                                                 2
+                                             ]
+                      },
+                      {
+                          "id":  "tc-visible-3",
+                          "input":  {
+                                        "nums":  [
+                                                     3,
+                                                     3
+                                                 ],
+                                        "target":  6
+                                    },
+                          "hidden":  false,
+                          "explanation":  "Equal values can still form a pair: the two positions are different even though the values are the same.",
+                          "expectedOutput":  [
+                                                 0,
+                                                 1
+                                             ]
+                      }
+                  ],
+    "knowledgeChecks":  [
+                            {
+                                "id":  "kc-1",
+                                "options":  [
+                                                "So an element cannot be paired with itself",
+                                                "So the hashmap stays sorted",
+                                                "So the loop runs fewer iterations",
+                                                "So duplicate values are removed from the list"
+                                            ],
+                                "feedback":  "Recording first would let an element find its own value as the complement and pair with itself. Lookup first, record second.",
+                                "question":  "Why must the hashmap lookup happen before recording the current value?",
+                                "answerIndex":  0
+                            },
+                            {
+                                "id":  "kc-2",
+                                "options":  [
+                                                "O(n^2)",
+                                                "O(n)",
+                                                "O(log n)",
+                                                "O(n log n)"
+                                            ],
+                                "feedback":  "One scan of n elements, each doing constant-time hashmap work: O(n) total.",
+                                "question":  "What is the time complexity of the one-pass hashmap approach?",
+                                "answerIndex":  1
+                            },
+                            {
+                                "id":  "kc-3",
+                                "options":  [
+                                                "It needs no extra memory",
+                                                "It gives up correctness on duplicate values",
+                                                "Up to n extra hashmap entries",
+                                                "It must sort the input first"
+                                            ],
+                                "feedback":  "The hashmap holds at most one entry per element, O(n) space, in exchange for O(n) time.",
+                                "question":  "What does the hashmap approach trade for its linear time?",
+                                "answerIndex":  2
+                            },
+                            {
+                                "id":  "kc-4",
+                                "options":  [
+                                                "The same position may be used twice",
+                                                "Two different positions hold equal values",
+                                                "The problem allows reusing elements",
+                                                "The hashmap merges duplicate keys"
+                                            ],
+                                "feedback":  "Positions must be different, but values may be equal. Positions 0 and 1 are distinct, so the pair is valid.",
+                                "question":  "For nums = [3, 3] with target 6, why is [0, 1] a valid answer?",
+                                "answerIndex":  1
+                            }
+                        ],
+    "visualization":  {
+                          "problemId":  "00000002-0000-4000-8000-00000000002c",
+                          "primitiveId":  "00000000-0000-0000-0000-000000000101",
+                          "primitiveName":  "array-hashmap",
+                          "stepsEndpoint":  "/api/v1/visualizations/00000002-0000-4000-8000-00000000002c/steps"
+                      }
+}

@@ -1,6 +1,8 @@
 // API DTO shapes — bound to the identity/auth contract verified in the P5
-// umbrella audit (docs/briefs/P5-frontend.md § API shapes). Keep in sync with
-// the backend records; never widen these with `any`.
+// umbrella audit (docs/briefs/P5-frontend.md § API shapes) and the catalog/
+// learning/visualization shapes probed live for the P5-u2 brief
+// (docs/briefs/P5-u2-catalog-learning.md § Verified API facts). Keep in sync
+// with the backend records; never widen these with `any`.
 
 export interface RegisterRequest {
   email: string
@@ -41,4 +43,174 @@ export interface ProblemDetail {
   status?: number
   detail?: string
   instance?: string
+}
+
+// --- Catalog (learning service) ------------------------------------------------
+
+export type ProblemDifficulty = 'EASY' | 'MEDIUM' | 'HARD'
+
+export interface Category {
+  id: string
+  name: string
+  slug: string
+  position: number
+  problemCount: number
+}
+
+export interface ProblemSummary {
+  id: string
+  title: string
+  slug: string
+  difficulty: ProblemDifficulty
+  categoryId: string
+  position: number
+}
+
+/**
+ * Flat pagination envelope (NOT Spring's Page): the learning service returns
+ * `{content, page, size, totalElements, totalPages}` directly.
+ */
+export interface PageResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+/** Query filters for the problems list; undefined entries are omitted. */
+export interface ProblemListFilters {
+  categorySlug?: string
+  difficulty?: ProblemDifficulty
+  page?: number
+  size?: number
+}
+
+export interface Topic {
+  name: string
+  slug: string
+}
+
+export interface ProblemDetailResponse {
+  id: string
+  title: string
+  slug: string
+  difficulty: ProblemDifficulty
+  categoryId: string
+  position: number
+  sourceUrl: string
+  topics: Topic[]
+  /** Two Sum only for now; the other 149 problems carry null until Phase 7 (D7). */
+  content: PublishedContent | null
+}
+
+// --- Published content (rich learning sections) ---------------------------------
+
+/** Arbitrary JSON value — test-case input/expected output and trace input/result. */
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+
+/** Section A — beginner explanation. */
+export interface ExplanationContent {
+  hints: string[]
+  paragraphs: string[]
+}
+
+/** Sections C/D — one approach: prose + code + complexity. */
+export interface ApproachContent {
+  name: string
+  description: string
+  language: string
+  code: string
+  notes: string
+  timeComplexity: string
+  spaceComplexity: string
+}
+
+/** Section E — one step of the execution trace. */
+export interface TraceStepContent {
+  step: number
+  index: number
+  value: number
+  complement: number
+  hit: boolean
+  hashmapState: Record<string, number>
+  explanation: string
+}
+
+export interface ExecutionTraceContent {
+  approach: string
+  input: JsonValue
+  result: JsonValue
+  steps: TraceStepContent[]
+}
+
+export interface ComplexityPair {
+  time: string
+  space: string
+}
+
+/** Section H — Big-O comparison. */
+export interface ComplexityComparisonContent {
+  summary: string
+  optimized: ComplexityPair
+  bruteForce: ComplexityPair
+}
+
+/** Section I — knowledge check (graded client-side per D6). */
+export interface KnowledgeCheckContent {
+  id: string
+  question: string
+  options: string[]
+  answerIndex: number
+  feedback: string
+}
+
+/** Section B entry point — which primitive + where the steps live. */
+export interface VisualizationRefContent {
+  problemId: string
+  primitiveId: string
+  primitiveName: string
+  stepsEndpoint: string
+}
+
+/** Section G — visible test case (hidden cases never appear in content). */
+export interface TestCaseContent {
+  id: string
+  input: JsonValue
+  hidden: boolean
+  explanation: string
+  expectedOutput: JsonValue
+}
+
+/** The rich content payload of a published problem (Two Sum, version 1). */
+export interface PublishedContent {
+  version: number
+  explanation: ExplanationContent
+  approaches: ApproachContent[]
+  executionTrace: ExecutionTraceContent
+  complexityComparison: ComplexityComparisonContent
+  testCases: TestCaseContent[]
+  knowledgeChecks: KnowledgeCheckContent[]
+  visualization: VisualizationRefContent
+}
+
+// --- Visualization service -------------------------------------------------------
+
+/**
+ * One visualization step: an action/target vocabulary plus an action-specific
+ * data payload. Renderers narrow `data` per primitive (see
+ * src/visualization/primitives.ts).
+ */
+export interface VisualizationStep {
+  action: string
+  target: string
+  data: Record<string, unknown>
+}
+
+export interface VisualizationStepsResponse {
+  problemId: string
+  primitive: string
+  version: number
+  steps: VisualizationStep[]
 }

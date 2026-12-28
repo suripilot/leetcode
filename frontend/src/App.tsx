@@ -13,6 +13,8 @@ const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegisterPage = lazy(() => import('./pages/RegisterPage'))
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const ProblemsPage = lazy(() => import('./pages/ProblemsPage'))
+const LearnProblemPage = lazy(() => import('./pages/LearnProblemPage'))
 
 function RouteFallback() {
   return (
@@ -59,6 +61,8 @@ export default function App() {
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route element={<ProtectedRoute />}>
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="problems" element={<ProblemsPage />} />
+              <Route path="learn/:slug" element={<LearnProblemPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Route>

@@ -107,7 +107,7 @@ appended to the same file under `## Reply`. Lifecycle:
 | P4b | 4b — Progress (consumer/streaks/bookmarks/notes) | **gate-PASS; units 1–3 complete (2026-12-27); Phase 4 closed** — re-sliced into 3 units (user-directed); unit 1 landed `abe4d96` (consumer + dedupe + streaks + V3 + read API summary/per-problem): Supervisor re-ran unit **160/160**, module IT **13/13** (+common-events 2/2), F12 V1–V3 clean, helm 10/10, hygiene clean, independent fresh-user live probe (0→1 solved/streak; DB dedup 1→2; Kafka lag 0; traceparent header). Unit 2 landed `e9d4e93` (bookmark/note CRUD + validation + route-collision): Supervisor re-ran unit **164/164**, module IT **24/24** (+common-events 2/2), full-reactor IT **102/102**, F12 n/a (no migration delta), hygiene clean, independent live probe (CRUD/idempotency/400/404/401 + boundary 4000/4001 live, dedupe replay `Skipped duplicate` with state unchanged, Tempo trace with 2 consume spans, lag 0). Unit 3 slice-gate polish (Supervisor-run, verification-only): helm 10/10, F12 5/5-file replay clean, hygiene 0/0, full live probe matrix green (five verdicts w/ submissionIds, hidden-leak 0, RUN 202+poll, 401/400x3/404/422, gateway-internal 401, AC5/AC7/AC4 parity 21/21) - verdicts in the slice briefs + umbrella § Phase 4 acceptance verdict | `docs/briefs/P4b-progress.md` |
 | P5 | 5 — Frontend | **issued 2026-12-27** — sliced into 4 units (user direction: smallest unit first): u1 scaffold+auth, u2 catalog+learning+viz, u3 workspace+dashboard, u4 delivery+E2E+a11y; umbrella carries the audit + decisions D1–D9 | `docs/briefs/P5-frontend.md` (shared registry) |
 | P5-u1 | 5 unit 1 — scaffold + API client + auth flow | **gate PASS (2026-12-27)** on `6e7ece1` — Supervisor independent re-runs: lint/tsc/test/build exit 0, vitest 39/39 (7 files), OWN fresh-user probe through :5173 all green (unauth 401 -> register 201 -> MailHog 43-char token -> verify 204 -> login 200 -> categories 200, count sum 150), correlation echo exact, refresh family rotation + 401-on-reuse proven, hygiene sweeps clean (TODO hit = UUID template false positive); verdict in the brief § Gate verdict | `docs/briefs/P5-u1-scaffold-auth.md` |
-| P5-u2 | 5 unit 2 — catalog (roadmap) + learning page + visualization renderer | **issued 2026-12-27** — Implementer dispatch pending; sections A–E/G/H/I + six-mode switcher + content-null degradation (S1: section F ships in u3); AC1–AC7 | `docs/briefs/P5-u2-catalog-learning.md` |
+| P5-u2 | 5 unit 2 — catalog (roadmap) + learning page + visualization renderer | **replied 2026-12-27** — Implementer delivered `/problems` + `/learn/:slug` (sections A/B/C-D/E/G/H/I + six-mode D6 switcher + array-hashmap player + D7 content-null; section F/Monaco = u3, zero placeholders) in `frontend/**`; lint/tsc/build exit 0, vitest **108/108** (14 files, 69 new over unit-1's 39), live :5173 journey green (categories 23/sum 150, two-sum content v1, steps 5, 3sum content null, ghost slug **404**, bad difficulty **400**), correlation echo live, lazy chunks for both routes; Reply with per-AC evidence in the brief; awaiting independent gate | `docs/briefs/P5-u2-catalog-learning.md` |
 
 ## Phase status
 
@@ -158,7 +158,7 @@ Phase order, gates, and sequencing dependencies:
       dashboards, rollback drill (`helm rollback`), RUNBOOK finalization;
       Supervisor production-readiness sign-off
 
-## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1 gate PASS; unit 2 next)
+## Current resume point (2026-12-27 - Phase 4 CLOSED; P5-u1 gate PASS; P5-u2 replied — gate next)
 
 **UPDATE (post-P4a gate, 2026-12-20):** P4a final gate verdict
 **PASS-WITH-FINDINGS** on `15d8442` (verdict in
@@ -263,6 +263,26 @@ RS256 claims); implementer's first probe used GET on the POST-only verify
 endpoint (probe-side artifact). **Next action:** issue unit-2 brief
 (`docs/briefs/P5-u2-catalog-learning.md` - catalog browse + Two Sum learning
 page + visualization renderer, D6/D7/D8 bindings), dispatch Implementer.
+
+**UPDATE (P5-u2 replied, 2026-12-27):** Implementer delivered unit 2
+(catalog + learning + visualization) in one commit (hash in `git log`;
+NOT pushed): `frontend/` roadmap page `/problems` (category chips + counts,
+difficulty filter, envelope pagination), learning page `/learn/:slug`
+(sections A/B/C-D/E/G/H/I + six-mode D6 switcher + array-hashmap player +
+D7 content-null state; section F/Monaco = unit 3, zero placeholders), typed
+API surface + query hooks; REAL Two Sum content/steps fixtures committed
+under `frontend/src/test/fixtures/`. lint/tsc/build exit 0, vitest
+**108/108** (14 files, 69 new over the unit-1 39), live proxy journey green
+(register 201 -> verify 204 -> login 200 -> categories 200 count 23 sum 150
+-> filtered problems 200 total 9 -> two-sum content v1 -> steps 5 -> 3sum
+content null -> ghost slug **404** -> invalid difficulty **400**) +
+correlation echo live; lazy chunks confirmed for both routes; hygiene
+sweeps clean. Reply with per-AC evidence in
+`docs/briefs/P5-u2-catalog-learning.md`; evidence logs + reusable probe
+under `C:\Users\Home\AppData\Local\Temp\opencode\p5-u2\`. **Next
+action:** Supervisor gate on the unit-2 commit (independent re-runs of
+lint/tsc/test/build + fresh-user live probe), then dispatch unit 3
+(workspace + Monaco) per the umbrella.
 
 
 **Phase 4 (Execution + Progress): brief ISSUED 2026-12-20.** Supervisor

@@ -37,6 +37,9 @@ export function AppShell() {
                 <Typography variant="body2" sx={{ opacity: 0.9 }} className="hidden sm:block">
                   {user.displayName}
                 </Typography>
+                <Button component={RouterLink} to="/problems" color="inherit">
+                  Problems
+                </Button>
                 <Button component={RouterLink} to="/dashboard" color="inherit">
                   Dashboard
                 </Button>

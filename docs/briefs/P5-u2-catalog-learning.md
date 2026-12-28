@@ -256,3 +256,132 @@ improvising.
 
 (Append below: summary, evidence per AC, deviations + ADR refs, proposed
 follow-ups.)
+
+### Implementer Reply (2026-12-27)
+
+**Delivered** in one commit (`frontend/**` + this file + `docs/CHECKLIST.md`;
+NOT pushed):
+
+1. **API surface** — `src/api/catalog.ts` (`fetchCategories`,
+   `fetchProblems`, `fetchProblemDetail`, `fetchVisualizationSteps`), typed
+   responses in `types.ts` (catalog/learning/viz families, `PublishedContent`),
+   four TanStack Query hooks + normalized `catalogQueryKeys` in `queries.ts`.
+   All calls go through the unit-1 client (Bearer + `X-Correlation-Id`
+   injection reused — decision D4).
+2. **Roadmap page** `/problems` — category chips with counts, All/Easy/
+   Medium/Hard filter, envelope pagination (defaults page 0 / size 50),
+   skeleton/error/empty states; difficulty chip vocabulary shared via
+   `src/app/difficulty.ts`. Reached from the unit-1 nav (AppShell button).
+3. **Learning page** `/learn/:slug` — header (title, difficulty chip, topics,
+   sourceUrl, position/category), sections A, B, C/D, E, G (read-only), H, I
+   rendered in the active mode's order; section F (Monaco) ships in unit 3 —
+   zero placeholder code, no stubs. D7 content-null → metadata + "Rich
+   content is being authored." alert with sections/switcher absent; 404 →
+   not-found state with healthy navigation.
+4. **Visualization player** — prev/next/reset, play/pause (1000 ms base
+   interval; 0.5x/1x/2x speed selector), `n / N` counter, boundary clamping,
+   autoplay stops at the last step, `prefers-reduced-motion` disables
+   autoplay; `array-hashmap` primitive via a **registry** (`scan`/`lookup`/
+   `record` renderers; the final lookup, which carries `result` but no
+   `array`, looks back through the step sequence); registry-miss fallback.
+5. **Six-mode switcher (D6)** — PURE DATA `MODE_MAPPINGS` table verbatim per
+   the brief's required mapping; persisted per problem in
+   `leetcode150.learningMode:<slug>`; default Guided. Knowledge checks grade
+   client-side against `answerIndex`, persist in
+   `leetcode150.knowledgeChecks:<slug>`, reset clears, selection-change
+   invalidates stored grading; ZERO server calls (server-side tracking is an
+   explicit D6 follow-up).
+
+**Fixtures**: the REAL published Two Sum content + steps are committed
+byte-faithful under `src/test/fixtures/` (content verified semantically equal
+to the live API payload; steps copied byte-identical, incl. the U+2014 em
+dash in the final lookup note).
+
+#### Evidence per AC
+
+- **AC1** — `npm run lint` exit 0 (`lint-final2.log`); `npx tsc --noEmit`
+  exit 0 (`tsc-final2.log`, empty = clean); `npm run build` exit 0
+  (`build-final2.log`); `npx prettier --check .` exit 0
+  (`prettier-check.log` — fixtures excluded via `.prettierignore` so the
+  byte-faithful JSON stays single-line). The unit-1 suite's 39 tests stay
+  green inside the 108 (client 8, authStore 11, ProtectedRoute 3, AppShell 2,
+  VerifyEmail 4, Register 5, Login 6 = 39).
+- **AC2** — `npm run test`: **108/108 across 14 files** (`vitest-final2.log`).
+  69 new tests, mapped to deliverable 5: API/hooks 17 (`catalog.test.ts` 11 —
+  undefined-filter omission, every-filter serialization, slug encoding,
+  ApiError mapping 404/400, correlation on all four calls, Bearer
+  pass-through; `queries.test.tsx` 6 — normalized keys + hook wiring);
+  roadmap 6 (`ProblemsPage.test.tsx` — category counts, difficulty filter +
+  category/pagination params, empty + error states); learning 15
+  (`LearnProblemPage.test.tsx` — header fields; sections render from the
+  fixture asserting REAL strings: hint "Start with the brute force idea…",
+  approaches "Brute force: all pairs" / "One pass with a hashmap", trace
+  explanations, complexity summary, check question; content-null fixture;
+  404; mode-switcher UI per mode); viz player 9 (`VisualizationPlayer.test.tsx`
+  — prev/next/reset, timer play stops at end, speed intervals, counter,
+  clamping, complement 7 at step 1, registry miss, reduced motion);
+  knowledge checks 9 (`KnowledgeChecks.test.tsx` — grading, feedback,
+  persistence across remount, reset, invalidation, isolation, corrupt
+  storage); modes 13 (`modes.test.ts` — the required mapping table per mode,
+  persistence, default Guided).
+- **AC3** — live journey THROUGH the Vite proxy, fresh user
+  (`live-probe.ps1` → `live-probe.log`):
+
+  ```text
+  STEP1_REGISTER=201          STEP2_TOKEN_LENGTH=43 (MailHog)
+  STEP3_VERIFY=204            STEP4_LOGIN=200
+  STEP5_CATEGORIES=200        STEP5_CATEGORY_COUNT=23  STEP5_PROBLEM_SUM=150
+  STEP6_FILTERED_PROBLEMS=200 (array-string+EASY)  STEP6_TOTAL=9
+  STEP7_TWO_SUM=200           STEP7_CONTENT_NULL=False  STEP7_CONTENT_VERSION=1
+  STEP8_STEPS=200             STEP8_STEP_COUNT=5  (primitive ...000000000101)
+  STEP9_THREE_SUM=200         STEP9_CONTENT_NULL=True
+  STEP10_GHOST_SLUG=404       STEP11_BAD_DIFFICULTY=400
+  ```
+
+- **AC4** — mocked: `catalog.test.ts` asserts a FRESH UUID v4
+  `X-Correlation-Id` on each of the four new endpoint functions (all ids
+  distinct). Live: `curl -D` echo YES on both a categories call and the
+  two-sum detail call (sent == echoed, e.g.
+  `x-correlation-id: 0d7f4b1a-fbd8-48c1-bcff-9882ec489a6e`).
+- **AC5** — `git grep monaco` under `frontend/src` = **0 hits**
+  (case-sensitive; "Monaco" appears only in prose comments deferring it to
+  unit 3, no import/execution-API calls anywhere); zero TODO/FIXME/stub
+  markers (the only grep hits are comments stating "zero placeholder
+  code"); zero secrets (password hits are unit-1 form fields + test dummies);
+  no hardcoded hosts under `src/` — API calls use relative `/api/v1/...`
+  through the proxy (the `localhost` hits are unit-1 MailHog dev-note copy +
+  one test URL-parse base); 0 `any` under `src/`.
+- **AC6** — build output (`build-final2.log`): lazy chunks
+  `dist/assets/ProblemsPage-CIvWTtMq.js 3.42 kB` and
+  `dist/assets/LearnProblemPage-Bt2dhxGc.js 36.60 kB` (React.lazy in
+  `App.tsx`); no Monaco chunk.
+- **AC7** — CHECKLIST tracker row P5-u2 → replied + resume point updated in
+  this same commit; no phase box ticked, no gate verdict written.
+
+#### Deviations
+
+- None behavioral. Two implementation notes:
+  - Primitive render guards use `type` aliases, not `interface`: TS2677
+    requires the source to carry an implicit index signature for
+    `data is X` predicates against `Record<string, unknown>`.
+  - `LearnProblemPage.test.tsx` re-anchors the JSON-imported fixture with
+    one documented `as PublishedContent` cast: `resolveJsonModule` infers the
+    empty step-1 `hashmapState` as `{ "2"?: undefined }` (object-literal
+    union normalization). Production types were not bent for a test fixture.
+- The required six-mode mapping table is implemented verbatim (no
+  improvisation), per `MODE_MAPPINGS` in `src/learning/modes.ts`.
+
+#### Proposed follow-ups (non-blocking)
+
+- Section F Monaco workspace + execution wiring: unit 3 scope (S1).
+- Server-side knowledge-check/progress tracking: explicit D6 follow-up.
+- Syntax highlighting for approach code blocks: deferred (styled `<pre>`
+  only this unit, per brief).
+- Playwright E2E of the full journey: unit 4.
+
+Evidence: `C:\Users\Home\AppData\Local\Temp\opencode\p5-u2\`
+(`vitest-final2.log`, `lint-final2.log`, `build-final2.log`,
+`prettier-check.log`, `live-probe.log` + reusable `live-probe.ps1`,
+`gather.log` fixture survey).
+
+

@@ -1,3 +1,7 @@
 # Build output and lockfile are never reformatted
 dist/
 package-lock.json
+
+# Test fixtures stay byte-faithful to the live API payload (single-line
+# compact JSON); prettier must not reformat them
+src/test/fixtures/
